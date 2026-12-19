@@ -94,6 +94,7 @@ def init_state(seed=0, terrain=None, wind=None, ignitions=((N // 2, N // 2),)):
         "terrain": terrain,
         "burn_left": burn_left,
         "rng": np.random.default_rng(seed),
+        "seed": seed,
     }
     state["metrics"] = _metrics(state)
     return state
@@ -130,7 +131,12 @@ def step(state, wind=None):
         p = np.clip(p, 0, 1) * burning[src]                   # only from burning cells
         p_not[dst] *= 1 - p
 
-    lit = (fire == UNBURNT) & (rng.random((N, N)) < 1 - p_not)
+    # Draw the same amount of random numbers every step, whatever the fire looks like.
+    # So with the same seed, every strategy faces exactly the same "luck" (fair comparison).
+    roll = rng.random((N, N))
+    duration = rng.integers(1, 3, size=(N, N))               # 1 or 2 steps of burning
+
+    lit = (fire == UNBURNT) & (roll < 1 - p_not)
 
     # cells already burning count down, then become burnt
     burn_left[burning] -= 1
@@ -138,7 +144,7 @@ def step(state, wind=None):
 
     # newly lit cells burn for 1-2 steps
     fire[lit] = BURNING
-    burn_left[lit] = rng.integers(1, 3, size=int(lit.sum()))
+    burn_left[lit] = duration[lit]
 
     state["t"] += 1
     state["metrics"] = _metrics(state)

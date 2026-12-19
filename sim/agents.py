@@ -134,6 +134,8 @@ def move_unit(unit, state, goal, goal_radius, danger, elev):
     """Walk along an A* path for up to 10 minutes. The safety rule can block a step."""
     fire, totals = state["fire"], state["totals"]
     impassable = (state["terrain"]["slope"] > MAX_SLOPE_DEG) | (fire == BURNING)
+    if unit.get("firebreak"):                   # optimised units plan AROUND danger zones up front
+        impassable = impassable | danger
     here = (unit["y"], unit["x"])
     if not unit["path"] or unit["target"] != goal:
         unit["path"] = astar(here, goal, goal_radius, elev, impassable) or []
@@ -160,7 +162,8 @@ def move_unit(unit, state, goal, goal_radius, danger, elev):
         unit["y"], unit["x"] = here
         unit["trail"].append(here)
         totals["distance_m"] += dist
-        if unit["status"] == "moving" and can_suppress(unit, fire, at_risk_mask(fire)):
+        if (unit["status"] == "moving" and not unit.get("firebreak")
+                and can_suppress(unit, fire, at_risk_mask(fire))):
             unit["path"] = []                   # reached the fire: stop and suppress next step
             break
 
@@ -176,7 +179,130 @@ def baseline_target(state, unit):
     return (int(r), int(c))
 
 
-STRATEGIES = {"baseline": baseline_target}
+FORECAST_EVERY = 3      # steps between forecasts
+FORECAST_STEPS = 6      # look 60 minutes ahead
+FORECAST_RUNS = 10      # Monte Carlo runs
+MIN_SPACING = 6         # cells between chosen targets
+PRIORITY_WEIGHT = 30    # minutes of travel a top-priority target is "worth"
+
+
+def forecast(state, steps=FORECAST_STEPS, runs=FORECAST_RUNS):
+    """Run the fire forward without units, many times. Returns the fraction of runs in which
+    each cell burns within the next hour. Uses its OWN random generator on a COPY of the
+    state, so the real simulation's randomness is never touched."""
+    start_unburnt = state["fire"] == UNBURNT
+    burned = np.zeros((N, N))
+    for k in range(runs):
+        sim = {"t": state["t"], "fire": state["fire"].copy(), "burn_left": state["burn_left"].copy(),
+               "terrain": state["terrain"], "elevation": state["elevation"],
+               "wind": dict(state["wind"]), "metrics": {},
+               "rng": np.random.default_rng([state["seed"], state["t"], k, 777])}
+        for _ in range(steps):
+            engine.step(sim)
+        burned += start_unburnt & (sim["fire"] != UNBURNT) & (sim["fire"] != SUPPRESSED)
+    return burned / runs
+
+
+def travel_minutes(starts, elev, blocked):
+    """Walking minutes (Tobler, same costs as A*) from each start cell to EVERY cell.
+    Builds the grid as a graph and lets scipy's fast Dijkstra do the work.
+    Returns an array of shape (len(starts), N, N); np.inf = unreachable."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    ids = np.arange(N * N).reshape(N, N)
+    rows, cols, minutes = [], [], []
+    for dr, dc in MOVES:
+        src, dst = engine._views(dr, dc)
+        dist = CELL_M * (1.414 if dr and dc else 1.0)
+        speed = 6 * np.exp(-3.5 * np.abs((elev[dst] - elev[src]) / dist + 0.05))
+        ok = ~blocked[src] & ~blocked[dst]
+        rows.append(ids[src][ok])
+        cols.append(ids[dst][ok])
+        minutes.append((dist / 1000 / speed * 60)[ok])
+    graph = coo_matrix((np.concatenate(minutes), (np.concatenate(rows), np.concatenate(cols))),
+                       shape=(N * N, N * N)).tocsr()
+    start_ids = [r * N + c for r, c in starts]
+    return dijkstra(graph, directed=True, indices=start_ids).reshape(len(starts), N, N)
+
+
+def pick_firebreak_targets(state, arrival, max_targets):
+    """Cells on the PREDICTED fire front, best first, at least MIN_SPACING cells apart."""
+    fire, terr, elev = state["fire"], state["terrain"], state["elevation"]
+    # highest arrival probability among the 8 neighbours
+    nb_max = np.zeros((N, N))
+    for dr, dc in MOVES:
+        src, dst = engine._views(dr, dc)
+        nb_max[dst] = np.maximum(nb_max[dst], arrival[src])
+    front = ((fire == UNBURNT) & (arrival >= 0.2) & (arrival <= 0.8)
+             & (nb_max > arrival) & ~danger_mask(state))
+
+    priority = arrival * terr["vegetation"] * (1 - terr["moisture"])
+    # bonus for the HEAD of the fire: downwind of and uphill from the burning area
+    burning = np.argwhere(fire == BURNING)
+    if len(burning):
+        cy, cx = burning.mean(axis=0)
+        rows, cols = np.mgrid[0:N, 0:N]
+        bearing = np.degrees(np.arctan2(cols - cx, -(rows - cy)))
+        downwind = np.clip(np.cos(np.radians(bearing - state["wind"]["dir_deg"])), 0, 1)
+        uphill = elev > elev[fire == BURNING].mean()
+        priority = priority * (1 + 0.5 * downwind + 0.5 * uphill)
+
+    chosen = []
+    for flat in np.argsort(priority, axis=None)[::-1]:
+        r, c = divmod(int(flat), N)
+        if not front[r, c]:
+            continue
+        if all(max(abs(r - a), abs(c - b)) >= MIN_SPACING for (a, b), _ in chosen):
+            chosen.append(((r, c), float(priority[r, c])))
+            if len(chosen) == max_targets:
+                break
+    return chosen
+
+
+def plan_assignment(state):
+    """Forecast (if needed), pick front cells and give each available unit one target."""
+    from scipy.optimize import linear_sum_assignment
+    plan = state.setdefault("plan", {"t": -99, "wind": None, "arrival": None, "targets": {}})
+    if (state["t"] - plan["t"] >= FORECAST_EVERY or plan["wind"] != state["wind"]
+            or plan["arrival"] is None):
+        plan["arrival"] = forecast(state)
+        plan["t"], plan["wind"] = state["t"], dict(state["wind"])
+
+    units = [u for u in state["units"] if u["status"] != "refilling"]
+    targets = pick_firebreak_targets(state, plan["arrival"], max_targets=3 * len(units))
+    plan["targets"] = {}
+    if not units or not targets:
+        return plan
+    blocked = (state["terrain"]["slope"] > MAX_SLOPE_DEG) | (state["fire"] == BURNING)
+    minutes = travel_minutes([(u["y"], u["x"]) for u in units], state["elevation"], blocked)
+    top = max(p for _, p in targets)
+    cost = np.zeros((len(units), len(targets)))
+    for i in range(len(units)):
+        for j, (cell, p) in enumerate(targets):
+            travel = minutes[i][cell] if np.isfinite(minutes[i][cell]) else 1e6
+            cost[i, j] = travel - PRIORITY_WEIGHT * p / top   # cheap to reach + important = low cost
+    rows, cols = linear_sum_assignment(cost)
+    for i, j in zip(rows, cols):
+        plan["targets"][units[i]["id"]] = targets[j][0]
+    return plan
+
+
+def optimised_target(state, unit):
+    """Our strategy: go where the fire WILL be and cut a firebreak there, units spread out."""
+    plan = state.get("plan")
+    target = plan["targets"].get(unit["id"]) if plan else None
+    stale = (plan is None or state["t"] - plan["t"] >= FORECAST_EVERY
+             or plan["wind"] != state["wind"]
+             or target is None or state["fire"][target] != UNBURNT)
+    if stale and (plan is None or plan.get("assigned_t") != state["t"]):  # at most once per step
+        plan = plan_assignment(state)
+        plan["assigned_t"] = state["t"]
+        target = plan["targets"].get(unit["id"])
+    unit["firebreak"] = True
+    return target
+
+
+STRATEGIES = {"baseline": baseline_target, "optimised": optimised_target}
 
 
 def units_step(state, strategy):
@@ -202,7 +328,9 @@ def units_step(state, strategy):
             else:
                 move_unit(u, state, base, 0, danger, elev)
             continue
-        if can_suppress(u, fire, at_risk):
+        at_firebreak = (u.get("firebreak") and u["target"] == (u["y"], u["x"])
+                        and fire[u["target"]] == UNBURNT and u["water"] >= SUPPRESS_COST)
+        if at_firebreak or can_suppress(u, fire, at_risk):
             suppress(u, state)
             at_risk = at_risk_mask(fire)
             continue
@@ -210,10 +338,13 @@ def units_step(state, strategy):
             u["status"] = "idle"
             target = strategy(state, u)
             if target is None:
+                u["target"] = None
                 continue
-            u["target"], u["path"] = target, []
+            if target != u["target"]:
+                u["target"], u["path"] = target, []
         u["status"] = "moving"
-        move_unit(u, state, u["target"], 1, danger, elev)
+        # baseline walks up NEXT to the fire; a firebreak unit walks ONTO its target cell
+        move_unit(u, state, u["target"], 0 if u.get("firebreak") else 1, danger, elev)
 
 
 def update_metrics(state):

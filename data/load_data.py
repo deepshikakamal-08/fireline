@@ -153,15 +153,17 @@ def clean_weather(log):
     return df
 
 
-def _field(s):
-    """One set of station readings -> 64x64 maps, inverse-distance weighted. Gaps are skipped."""
+def _field(s, trust=None):
+    """One set of station readings -> 64x64 maps, inverse-distance weighted. Gaps are skipped.
+    trust: optional extra weight per reading (e.g. less for old ones)."""
+    trust = np.ones(len(s)) if trust is None else np.asarray(trust)
     rows, cols = np.mgrid[0:N, 0:N]
     x, y = (cols + 0.5) * CELL_M, (N - 1 - rows + 0.5) * CELL_M      # cell centres
     m = {}
     for c in ("speed_ms", "east", "north", "temp_c", "humidity_pct"):
         k = s[s[c].notna()]
         d2 = (x[..., None] - k.x_m.to_numpy()) ** 2 + (y[..., None] - k.y_m.to_numpy()) ** 2
-        w = 1 / np.maximum(d2, 1.0)
+        w = trust[s[c].notna().to_numpy()] / np.maximum(d2, 1.0)
         m[c] = (w / w.sum(axis=-1, keepdims=True)) @ k[c].to_numpy()
     return {"dir_deg": np.degrees(np.arctan2(m["east"], m["north"])) % 360,
             "speed_kmh": m["speed_ms"] * 3.6,

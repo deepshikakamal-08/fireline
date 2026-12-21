@@ -43,3 +43,13 @@ Things the official files do not explain, and what we decided.
 ## Held-out fires
 - BLIND01 and BLIND02 have no answer key, so `experiments/validate_blind.py` compares the engine with the
   noisy heat sensors. They share CAL01's map and start cell; only the wind is new.
+
+## Blackout mission
+- **No future data:** at checkpoint c only packets with `available_step <= c` are used. `test_blackout.py`
+  scrambles every later packet and checks that no prediction changes.
+- Sensor reliability and noise are learned on CAL01. When a CAL01 checkpoint is scored, its own answers are left out.
+- Filter settings were chosen on made-up fires (`blackout/tune.py`), never on CAL01 scores.
+- The filter is "localised": each 32x32 block of the map picks its own best particles.
+- After a checkpoint the wind is assumed to stay as last known.
+- Containment test (`blackout/contain.py`): made-up sensor readings with CAL01's schedule, delays and noise. Crews
+  see the real fire within 3 cells and report which cells they treated. The wind is known.

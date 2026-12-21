@@ -163,9 +163,12 @@ def suppress(unit, state):
 
 def move_unit(unit, state, goal, goal_radius, danger, walks):
     """Walk along an A* path for up to 10 minutes. The safety rule can block a step.
-    Tobler gives the slowdown on slopes; the unit's own speed sets its pace on flat ground."""
+    Tobler gives the slowdown on slopes; the unit's own speed sets its pace on flat ground.
+    danger: (zones on the map the units have, real zones). A path is planned on the units' map,
+    but a crew sees the real fire right in front of it."""
     fire, totals = state["fire"], state["totals"]
-    impassable = (state["terrain"]["slope"] > MAX_SLOPE_DEG) | (fire == BURNING)
+    known, (danger, real_danger) = state.get("view", state)["fire"], danger
+    impassable = (state["terrain"]["slope"] > MAX_SLOPE_DEG) | (known == BURNING)
     if unit.get("firebreak") or unit.get("hybrid"):   # these plan AROUND danger zones up front
         impassable = impassable | danger
     here = (unit["y"], unit["x"])
@@ -177,6 +180,11 @@ def move_unit(unit, state, goal, goal_radius, danger, walks):
     unit["carry"] = 0.0
     while unit["path"]:
         nxt = unit["path"][0]
+        if fire[nxt] == BURNING and not impassable[nxt]:        # not on the map, but the crew sees it
+            impassable[nxt] = True
+        if real_danger[nxt] and not danger[nxt]:
+            danger = danger.copy()
+            danger[nxt] = True
         if impassable[nxt]:                     # fire moved onto our path: replan
             unit["path"] = astar(here, goal, goal_radius, walks, impassable) or []
             continue
@@ -394,10 +402,15 @@ STRATEGIES = {"baseline": baseline_target, "optimised": optimised_target, "hybri
 
 
 def units_step(state, strategy):
-    """Every unit takes one action for this 10-minute step."""
+    """Every unit takes one action for this 10-minute step.
+    state["view"] (optional) = the map the units are given. They plan with it; what really burns,
+    and what they can treat where they stand, always comes from the true fire."""
     fire = state["fire"]
+    view = state.get("view", state)
+    known = view["fire"]
     walks = walk_table(state["elevation"])
-    danger = danger_mask(state)
+    real_danger = danger_mask(state)
+    danger = (real_danger if view is state else danger_mask(view), real_danger)
     at_risk = at_risk_mask(state)
     for u in state["units"]:
         base = u["base"]
@@ -425,9 +438,9 @@ def units_step(state, strategy):
             continue
         # A hybrid firebreak unit whose target caught fire asks again instead of waiting there
         lost = u.get("hybrid") and u.get("firebreak")
-        if u["target"] is None or fire[u["target"]] != BURNING or lost:  # target gone: pick a new one
+        if u["target"] is None or known[u["target"]] != BURNING or lost:  # target gone: pick a new one
             u["status"] = "idle"
-            target = strategy(state, u)
+            target = strategy(view, u)
             if target is None:
                 u["target"] = None
                 continue
@@ -449,7 +462,7 @@ def update_metrics(state):
 # ---------------------------------------------------------------- full run
 def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
                  max_steps=60, source="auto", refill_at_base=False,
-                 spread_mode="formula", burn_steps=None, reach=1, hybrid=None):
+                 spread_mode="formula", burn_steps=None, reach=1, hybrid=None, observer=None):
     """Run fire + units. n_units: None = all official units (or 4 generic ones).
     wind_schedule: {step: {"dir_deg", "speed_kmh"}}, applied from that step. Steps before the first
     entry follow the official hourly weather (15 km/h east on synthetic terrain).
@@ -457,6 +470,7 @@ def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
     cooldown; True = capacity is a tank, refilled at the start cell. See docs/assumptions.md.
     spread_mode, burn_steps: see sim/engine.py. reach: see suppress().
     hybrid: (size limit, "nearest" or "spread") to override HYBRID_RULE.
+    observer: gives the units a fire map from sensors instead of the truth (blackout/contain.py).
     Returns {"metrics": final metrics, "history": one entry per step, "state": final state}."""
     wind_schedule = wind_schedule or {}
     pick_target = STRATEGIES[strategy] if isinstance(strategy, str) else strategy
@@ -474,6 +488,8 @@ def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
     update_metrics(state)
     history = []
     for t in range(max_steps):
+        if observer:
+            state["view"] = observer.look(state)
         units_step(state, pick_target)
         state = engine.step(state, wind=wind_schedule.get(t))
         update_metrics(state)

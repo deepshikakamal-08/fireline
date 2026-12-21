@@ -194,6 +194,7 @@ def forecast(state, steps=FORECAST_STEPS, runs=FORECAST_RUNS):
     burned = np.zeros((N, N))
     for k in range(runs):
         sim = {"t": state["t"], "fire": state["fire"].copy(), "burn_left": state["burn_left"].copy(),
+               "ever_burned": state["ever_burned"].copy(),
                "terrain": state["terrain"], "elevation": state["elevation"],
                "wind": dict(state["wind"]), "metrics": {},
                "rng": np.random.default_rng([state["seed"], state["t"], k, 777])}

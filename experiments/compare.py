@@ -31,7 +31,7 @@ METRICS = [
      lambda m: (m["containment_step"] or MAX_STEPS) * STEP_MIN),             # not contained = 600
     ("water_used", "Water used", lambda m: m["water_used"]),
     ("distance_km", "Distance walked (km)", lambda m: m["distance_m"] / 1000),
-    ("safety_blocks", "Safety blocks", lambda m: m["safety_blocks"]),
+    ("safety_blocks", "Safety blocks**", lambda m: m["safety_blocks"]),
 ]
 os.makedirs("outputs", exist_ok=True)
 
@@ -72,18 +72,22 @@ for wind in WINDS:
     print(f"{'metric':26s} {'baseline':>16s} {'optimised':>16s} {'improvement':>12s}")
     for key, label, _ in METRICS:
         base, opt = values(wind, "baseline", key), values(wind, "optimised", key)
+        # optimised routes avoid danger cells, so its blocks are 0 by design: no % claimed
+        by_design = key == "safety_blocks"
         improve = (base.mean() - opt.mean()) / base.mean() * 100 if base.mean() else 0.0
         table.append({"wind": wind, "metric": label,
                       "baseline_mean": round(base.mean(), 1), "baseline_std": round(base.std(), 1),
                       "optimised_mean": round(opt.mean(), 1), "optimised_std": round(opt.std(), 1),
-                      "improvement_pct": round(improve, 1)})
+                      "improvement_pct": "by design" if by_design else round(improve, 1)})
         print(f"{label:26s} {base.mean():8.1f} ± {base.std():5.1f} "
-              f"{opt.mean():8.1f} ± {opt.std():5.1f} {improve:+10.1f} %")
+              f"{opt.mean():8.1f} ± {opt.std():5.1f} "
+              + ("   by design" if by_design else f"{improve:+10.1f} %"))
     for strat in STRATS:
         n = sum(r["contained"] for r in runs if r["wind"] == wind and r["strategy"] == strat)
         print(f"  {strat}: contained in {n}/{len(SEEDS)} runs")
     print()
 print("* not contained within 60 steps counts as 600 min. Positive improvement = optimised is better.")
+print("** optimised plans its routes around danger zones, so 0 blocks is by design, not a measured gain.")
 
 with open("outputs/comparison.csv", "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=list(table[0].keys()))
@@ -103,7 +107,9 @@ for ax, (key, label, _) in zip(axes, METRICS):
 axes[0].legend()
 fig.suptitle(f"Baseline vs Optimised — {len(SEEDS)} seeds, {N_UNITS} units, {MAX_STEPS} steps "
              "(mean ± std, lower is better)")
-fig.tight_layout()
+fig.text(0.5, 0.01, "* not contained = 600 min    ** optimised plans around danger zones, so 0 is by design",
+         ha="center", fontsize=9)
+fig.tight_layout(rect=[0, 0.05, 1, 1])
 fig.savefig("outputs/comparison.png", dpi=120)
 
 # ---- 4. Side-by-side pictures for seed 42 (wind A)

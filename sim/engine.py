@@ -93,6 +93,7 @@ def init_state(seed=0, terrain=None, wind=None, ignitions=((N // 2, N // 2),)):
         "metrics": {},
         "terrain": terrain,
         "burn_left": burn_left,
+        "ever_burned": fire == BURNING,                      # every cell that ever caught fire
         "rng": np.random.default_rng(seed),
         "seed": seed,
     }
@@ -103,7 +104,8 @@ def init_state(seed=0, terrain=None, wind=None, ignitions=((N // 2, N // 2),)):
 def _metrics(state):
     fire = state["fire"]
     return {
-        "burned_cells": int(np.sum((fire == BURNING) | (fire == BURNT))),
+        # includes cells that were on fire when a unit put them out
+        "burned_cells": int(state["ever_burned"].sum()),
         "water_used": 0,
         "distance_m": 0,
         "contained": bool(not np.any(fire == BURNING)),
@@ -144,6 +146,7 @@ def step(state, wind=None):
 
     # newly lit cells burn for 1-2 steps
     fire[lit] = BURNING
+    state["ever_burned"] |= lit
     burn_left[lit] = duration[lit]
 
     state["t"] += 1

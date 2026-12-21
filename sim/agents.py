@@ -34,7 +34,22 @@ def move_minutes(elev, a, b):
     return dist / 1000 / speed * 60, dist
 
 
-def astar(start, goal, goal_radius, elev, blocked):
+_walks = {}
+
+
+def walk_table(elevation):
+    """{(cell, neighbour): (minutes, metres)} for the whole map. Worked out once per terrain."""
+    key = hash(elevation.tobytes())
+    if key not in _walks:
+        elev = elevation.tolist()
+        _walks.clear()                          # keep only the terrain in use
+        _walks[key] = {((r, c), (r + dr, c + dc)): move_minutes(elev, (r, c), (r + dr, c + dc))
+                       for r in range(N) for c in range(N) for dr, dc in MOVES
+                       if 0 <= r + dr < N and 0 <= c + dc < N}
+    return _walks[key]
+
+
+def astar(start, goal, goal_radius, walks, blocked):
     """Fastest path (list of cells after start) to within goal_radius cells of goal.
     blocked: 2D bool array of cells we may not enter. Returns None if no path."""
     def h(c):  # optimistic minutes: best speed is 6 km/h -> 1 min per 100 m
@@ -61,7 +76,7 @@ def astar(start, goal, goal_radius, elev, blocked):
             nxt = (cur[0] + dr, cur[1] + dc)
             if not (0 <= nxt[0] < N and 0 <= nxt[1] < N) or blocked[nxt]:
                 continue
-            ng = g + move_minutes(elev, cur, nxt)[0]
+            ng = g + walks[cur, nxt][0]
             if ng < best.get(nxt, 1e18):
                 best[nxt], came[nxt] = ng, cur
                 heapq.heappush(heap, (ng + h(nxt), ng, nxt))
@@ -146,16 +161,16 @@ def suppress(unit, state):
     state["totals"]["water_used"] += len(cells)
 
 
-def move_unit(unit, state, goal, goal_radius, danger, elev):
+def move_unit(unit, state, goal, goal_radius, danger, walks):
     """Walk along an A* path for up to 10 minutes. The safety rule can block a step.
     Tobler gives the slowdown on slopes; the unit's own speed sets its pace on flat ground."""
     fire, totals = state["fire"], state["totals"]
     impassable = (state["terrain"]["slope"] > MAX_SLOPE_DEG) | (fire == BURNING)
-    if unit.get("firebreak"):                   # optimised units plan AROUND danger zones up front
+    if unit.get("firebreak") or unit.get("hybrid"):   # these plan AROUND danger zones up front
         impassable = impassable | danger
     here = (unit["y"], unit["x"])
     if not unit["path"] or unit["target"] != goal:
-        unit["path"] = astar(here, goal, goal_radius, elev, impassable) or []
+        unit["path"] = astar(here, goal, goal_radius, walks, impassable) or []
         unit["target"] = goal
     # minutes left over from last step count too, else a slow unit could never cross a steep cell
     budget, rerouted = STEP_MIN + unit["carry"], False
@@ -163,16 +178,16 @@ def move_unit(unit, state, goal, goal_radius, danger, elev):
     while unit["path"]:
         nxt = unit["path"][0]
         if impassable[nxt]:                     # fire moved onto our path: replan
-            unit["path"] = astar(here, goal, goal_radius, elev, impassable) or []
+            unit["path"] = astar(here, goal, goal_radius, walks, impassable) or []
             continue
         if danger[nxt]:                         # SAFETY RULE
             totals["safety_blocks"] += 1
             if rerouted:
                 break
             rerouted = True                     # try once to go around the danger zone
-            unit["path"] = astar(here, goal, goal_radius, elev, impassable | danger) or []
+            unit["path"] = astar(here, goal, goal_radius, walks, impassable | danger) or []
             continue
-        minutes, dist = move_minutes(elev, here, nxt)
+        minutes, dist = walks[here, nxt]
         minutes *= FLAT_M_MIN / unit["speed_m_min"]
         if minutes > budget:
             unit["carry"] = budget
@@ -326,13 +341,62 @@ def optimised_target(state, unit):
     return target
 
 
-STRATEGIES = {"baseline": baseline_target, "optimised": optimised_target}
+DIRECT_SPACING = 3      # cells between units attacking the fire directly (their 3x3 areas do not overlap)
+# Hybrid: (most burning cells for a direct attack, how units pick a burning cell), per treatment reach.
+# Chosen on separate training fires by experiments/tune_hybrid.py.
+HYBRID_RULE = {1: (15, "spread"), 2: (15, "spread")}
+
+
+def assign_direct(state, asking):
+    """Give every free unit its own burning cell, quickest total walk, at least 3 cells apart."""
+    from scipy.optimize import linear_sum_assignment
+    fire = state["fire"]
+    # busy = already walking to a burning cell for a direct attack; everyone else can be sent somewhere
+    is_busy = [u is not asking and not u.get("firebreak") and u["target"] is not None
+               and fire[u["target"]] == BURNING for u in state["units"]]
+    busy = [u["target"] for u, b in zip(state["units"], is_busy) if b]
+    free = [u for u, b in zip(state["units"], is_busy)
+            if not b and u["status"] != "refilling" and u["cooldown"] == 0]
+    minutes = travel_minutes([(u["y"], u["x"]) for u in free], state["elevation"],
+                             state["terrain"]["slope"] > MAX_SLOPE_DEG)
+    minutes *= np.array([FLAT_M_MIN / u["speed_m_min"] for u in free])[:, None, None]
+    cells = [(int(r), int(c)) for r, c in np.argwhere(fire == BURNING)]
+    cells.sort(key=lambda rc: minutes[:, rc[0], rc[1]].min())
+    chosen = []
+    for r, c in cells:
+        if all(max(abs(r - a), abs(c - b)) >= DIRECT_SPACING for a, b in busy + chosen):
+            chosen.append((r, c))
+            if len(chosen) == 3 * len(free):
+                break
+    if not chosen:
+        return {}
+    cost = np.array([[min(minutes[i][rc], 1e6) for rc in chosen] for i in range(len(free))])
+    return {free[i]["id"]: chosen[j] for i, j in zip(*linear_sum_assignment(cost))}
+
+
+def hybrid_target(state, unit):
+    """Small fire: attack the burning cells directly. Big fire: cut firebreaks ahead of it."""
+    limit, style = state["hybrid"]
+    unit["hybrid"] = True
+    if np.sum(state["fire"] == BURNING) > limit:
+        return optimised_target(state, unit)            # also sets unit["firebreak"] = True
+    unit["firebreak"] = False
+    if style == "spread":
+        if state.get("direct_t") != state["t"]:         # assign once per step
+            state["direct"], state["direct_t"] = assign_direct(state, unit), state["t"]
+        target = state["direct"].get(unit["id"])
+        if target and state["fire"][target] == BURNING:
+            return target
+    return baseline_target(state, unit)                 # "nearest", or nothing left to share out
+
+
+STRATEGIES = {"baseline": baseline_target, "optimised": optimised_target, "hybrid": hybrid_target}
 
 
 def units_step(state, strategy):
     """Every unit takes one action for this 10-minute step."""
     fire = state["fire"]
-    elev = state["elevation"].tolist()
+    walks = walk_table(state["elevation"])
     danger = danger_mask(state)
     at_risk = at_risk_mask(state)
     for u in state["units"]:
@@ -351,7 +415,7 @@ def units_step(state, strategy):
                 if u["refill_left"] == 0:
                     u["water"], u["status"], u["target"] = u["capacity"], "idle", None
             else:
-                move_unit(u, state, base, 0, danger, elev)
+                move_unit(u, state, base, 0, danger, walks)
             continue
         at_firebreak = (u.get("firebreak") and u["target"] == (u["y"], u["x"])
                         and fire[u["target"]] == UNBURNT and u["water"] > 0)
@@ -359,7 +423,9 @@ def units_step(state, strategy):
             suppress(u, state)
             at_risk = at_risk_mask(state)
             continue
-        if u["target"] is None or fire[u["target"]] != BURNING:  # target gone: pick a new one
+        # A hybrid firebreak unit whose target caught fire asks again instead of waiting there
+        lost = u.get("hybrid") and u.get("firebreak")
+        if u["target"] is None or fire[u["target"]] != BURNING or lost:  # target gone: pick a new one
             u["status"] = "idle"
             target = strategy(state, u)
             if target is None:
@@ -369,7 +435,7 @@ def units_step(state, strategy):
                 u["target"], u["path"] = target, []
         u["status"] = "moving"
         # baseline walks up NEXT to the fire; a firebreak unit walks ONTO its target cell
-        move_unit(u, state, u["target"], 0 if u.get("firebreak") else 1, danger, elev)
+        move_unit(u, state, u["target"], 0 if u.get("firebreak") else 1, danger, walks)
 
 
 def update_metrics(state):
@@ -383,13 +449,14 @@ def update_metrics(state):
 # ---------------------------------------------------------------- full run
 def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
                  max_steps=60, source="auto", refill_at_base=False,
-                 spread_mode="formula", burn_steps=None, reach=1):
+                 spread_mode="formula", burn_steps=None, reach=1, hybrid=None):
     """Run fire + units. n_units: None = all official units (or 4 generic ones).
     wind_schedule: {step: {"dir_deg", "speed_kmh"}}, applied from that step. Steps before the first
     entry follow the official hourly weather (15 km/h east on synthetic terrain).
     refill_at_base: False (default) = capacity per deployment, then the unit stays where it is for its
     cooldown; True = capacity is a tank, refilled at the start cell. See docs/assumptions.md.
     spread_mode, burn_steps: see sim/engine.py. reach: see suppress().
+    hybrid: (size limit, "nearest" or "spread") to override HYBRID_RULE.
     Returns {"metrics": final metrics, "history": one entry per step, "state": final state}."""
     wind_schedule = wind_schedule or {}
     pick_target = STRATEGIES[strategy] if isinstance(strategy, str) else strategy
@@ -401,6 +468,7 @@ def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
         specs = generic_units(4 if n_units is None else n_units)
     state["units"] = make_units(specs)
     state["refill_at_base"], state["reach"] = refill_at_base, reach
+    state["hybrid"] = hybrid or HYBRID_RULE[reach]
     state["totals"] = {"water_used": 0, "distance_m": 0.0, "containment_step": None,
                        "safety_blocks": 0}
     update_metrics(state)

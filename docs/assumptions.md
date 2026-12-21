@@ -9,8 +9,8 @@ Things the official files do not explain, and what we decided.
   because burnt, rock and already treated cells do not count.
 - **Other reading, as an option:** units may also treat the ring outside the 3x3 until their capacity is
   used up. Use `run_scenario(reach=2)` or `experiments/compare.py --reach2`.
-  **This decides which strategy wins:** with 3x3 the optimised strategy burns less than the baseline,
-  with the wider area the baseline burns less.
+  **This changes the results a lot:** the firebreak-only strategy beats the baseline with 3x3 but loses
+  with the wider area. The hybrid strategy has the lowest average burned area under both.
 - **`cooldown_min` = after a deployment the unit is unavailable for this long and stays where it is.**
   Then it has its full capacity again. Cooldown is rounded up to whole 10-minute steps.
 - **Other reading, as an option:** capacity is a tank and the unit walks back to its `start_cell` to refill.
@@ -32,3 +32,14 @@ Things the official files do not explain, and what we decided.
   so the ML engine uses 4-5 steps. The hand formula keeps its original 1-2 steps.
 - This burn time comes from the same fire we check against (CAL01), so that check is partly
   helped by it. The ignition model itself was trained only on the historical fires.
+
+## Hybrid strategy
+- **Direct attack while 15 or fewer cells are burning, firebreaks above that.** The 15 was chosen on
+  training fires only (seeds 1000-1011, `experiments/tune_hybrid.py`) and tested on other fires
+  (seeds 200-239, `experiments/test_hybrid.py`). CAL01 was not used for it.
+- All test fires share the official map, start cell and weather; only the random luck of the fire differs.
+- The strategy's forecast uses the same fire model as the simulated fire. A real fire will be less predictable.
+
+## Held-out fires
+- BLIND01 and BLIND02 have no answer key, so `experiments/validate_blind.py` compares the engine with the
+  noisy heat sensors. They share CAL01's map and start cell; only the wind is new.

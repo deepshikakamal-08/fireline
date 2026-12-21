@@ -2,8 +2,11 @@
 
 Same 20 fires for both strategies, two wind cases. Run from the repo root:
     C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe experiments\\compare.py
-Add --no-refill to test the other reading of resources.csv: units are ready again after their
-cooldown instead of walking back to their start cell (files get the ending _no_refill).
+The fire spreads with the trained ML model. Units are ready again after their cooldown.
+Options (the output files get the same ending):
+    --refill    units walk back to their start cell to refill (see docs/assumptions.md)
+    --reach2    units may also treat the ring outside their 3x3 area, up to their capacity
+    --formula   the fire spreads with the hand formula instead of the ML model
 
 Outputs: outputs/comparison.csv, comparison_runs.csv, comparison.png, side_by_side.png
 """
@@ -53,42 +56,46 @@ def wind_schedule(wind):
     return schedule
 
 
-def fire_alone(seed):
+def fire_alone(job):
     """Burned cells after 60 steps with no units at all."""
-    state = init_state(seed, source="official")
+    seed, mode = job
+    state = init_state(seed, source="official", spread_mode=mode)
     for _ in range(MAX_STEPS):
         step(state)
     return state["metrics"]["burned_cells"]
 
 
 def one_run(job):
-    wind, strat, seed, refill = job
-    m = run_scenario(seed, strat, None, wind_schedule(wind), MAX_STEPS, "official", refill)["metrics"]
+    wind, strat, seed, refill, mode, reach = job
+    m = run_scenario(seed, strat, None, wind_schedule(wind), MAX_STEPS, "official", refill, mode,
+                     reach=reach)["metrics"]
     row = {"wind": wind, "strategy": strat, "seed": seed, "contained": m["containment_step"] is not None}
     row.update({key: fn(m) for key, _, fn in METRICS})
     return row
 
 
 def main():
-    refill = "--no-refill" not in sys.argv
-    ending = "" if refill else "_no_refill"
+    refill, mode = "--refill" in sys.argv, "formula" if "--formula" in sys.argv else "ml"
+    reach = 2 if "--reach2" in sys.argv else 1
+    ending = ("_refill" if refill else "") + ("_reach2" if reach == 2 else "") + ("_formula" if mode == "formula" else "")
     os.makedirs("outputs", exist_ok=True)
     start = time.time()
 
     # ---- 0. Fairness check: with no units, both strategies must see the identical fire
-    a, b = [run_scenario(43, s, 0, None, 20, "official")["state"]["fire"] for s in STRATS]
+    a, b = [run_scenario(43, s, 0, None, 20, "official", refill, mode)["state"]["fire"]
+            for s in STRATS]
     assert (a == b).all(), "fire differs between strategies with the same seed!"
     print("Fairness check: same seed -> identical fire for both strategies ✔")
 
     # ---- 1. Pick the fires, then run everything
     with ProcessPoolExecutor(WORKERS) as pool:
         candidates = range(FIRST_SEED, FIRST_SEED + 2 * N_SEEDS)
-        alone = dict(zip(candidates, pool.map(fire_alone, candidates)))
+        alone = dict(zip(candidates, pool.map(fire_alone, [(s, mode) for s in candidates])))
         seeds = [s for s in candidates if alone[s] >= MIN_FIRE][:N_SEEDS]
         skipped = [s for s in candidates if s < seeds[-1] and s not in seeds]
         print(f"Seeds {seeds[0]}-{seeds[-1]}; skipped {skipped} (fire died by itself without any units)")
         print(f"No units at all, official weather: {np.mean([alone[s] for s in seeds]):.0f} ha burned on average")
-        jobs = [(w, s, seed, refill) for w in WINDS for s in STRATS for seed in seeds]
+        jobs = [(w, s, seed, refill, mode, reach) for w in WINDS for s in STRATS for seed in seeds]
         runs = list(pool.map(one_run, jobs))
 
     with open(f"outputs/comparison_runs{ending}.csv", "w", newline="", encoding="utf-8") as f:
@@ -101,7 +108,7 @@ def main():
         return np.array([r[key] for r in runs if r["wind"] == wind and r["strategy"] == strat], float)
 
     table = []
-    print(f"\nUnits {'walk back to their start cell to refill' if refill else 'are ready again after cooldown'}")
+    print(f"\nFire engine: {mode}. Units {'walk back to their start cell to refill' if refill else 'are ready again after cooldown'}")
     for wind in WINDS:
         print(f"=== Wind {wind} ===")
         print(f"{'metric':26s} {'baseline':>16s} {'optimised':>16s} {'improvement':>12s}")
@@ -140,7 +147,8 @@ def main():
         ax.set_xticks(x, ["Wind A", "Wind B"])
         ax.set_title(label, fontsize=10)
     fig.legend(*axes[0].get_legend_handles_labels(), loc="upper left", ncols=2)
-    fig.suptitle(f"Baseline vs Optimised on official data: {len(seeds)} fires, 6 units, {MAX_STEPS} steps "
+    fig.suptitle(f"Baseline vs Optimised on official data: {mode} fire engine, {len(seeds)} fires, 6 units, "
+                 f"{MAX_STEPS} steps "
                  "(mean ± std, lower is better)")
     fig.text(0.5, 0.01, "Wind A = official weather, B = shifts to north at step 20    * not contained = 600 min    "
              "** optimised plans around danger zones, so 0 is by design", ha="center", fontsize=9)
@@ -151,7 +159,7 @@ def main():
     colors = ListedColormap(["#2e8b3d", "#e8231a", "#111111", "#2a6fdb", "#8d8d8d"])
     fig, axes = plt.subplots(1, 2, figsize=(13, 6.8))
     for ax, strat in zip(axes, STRATS):
-        res = run_scenario(seeds[0], strat, None, None, MAX_STEPS, "official", refill)
+        res = run_scenario(seeds[0], strat, None, None, MAX_STEPS, "official", refill, mode, reach=reach)
         st, m = res["state"], res["metrics"]
         ax.imshow(np.where(st["terrain"]["burnable"], st["fire"], 4), cmap=colors, vmin=0, vmax=4)
         ax.contour(st["elevation"], levels=8, colors="white", linewidths=0.4, alpha=0.5)
@@ -162,7 +170,7 @@ def main():
         cont = f"contained at {m['containment_step'] * STEP_MIN} min" if m["containment_step"] else "not contained"
         ax.set_title(f"{strat.upper()}: {m['burned_cells']} ha burned, {cont}")
         ax.axis("off")
-    fig.suptitle(f"Seed {seeds[0]}, official weather. Black = burnt, red = burning, blue = suppressed, "
+    fig.suptitle(f"Seed {seeds[0]}, official weather, {mode} fire engine. Black = burnt, red = burning, blue = suppressed, "
                  "grey = rock, squares = unit start cells")
     fig.tight_layout(rect=[0, 0, 1, 0.95])
     fig.savefig(f"outputs/side_by_side{ending}.png", dpi=110)

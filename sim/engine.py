@@ -3,12 +3,16 @@
 Grid: 64 x 64 cells, each 100 m x 100 m (6.4 km square). One step = 10 minutes.
 Cell states: 0 unburnt, 1 burning, 2 burnt, 3 suppressed (never burns).
 
-Chance that a burning cell lights one of its 8 neighbours:
-    p = BASE_P * veg * (1 - moisture) * wind_factor * slope_factor
+Chance that a burning cell lights one of its 8 neighbours, two ways (spread_mode):
+    "formula": p = BASE_P * veg * (1 - moisture) * wind_factor * slope_factor
+    "ml":      p = trained model from ml/train_spread.py (models/spread_model.pkl)
 Wind direction is where the wind blows TO, in compass degrees (0 = north/up, 90 = east/right).
 
 Uses the official terrain + hourly weather when data/official/ exists, else synthetic terrain.
 """
+from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
 
 from data import load_data
@@ -18,6 +22,11 @@ CELL_M = 100        # metres per cell
 STEP_MIN = 10       # minutes per step
 
 UNBURNT, BURNING, BURNT, SUPPRESSED = 0, 1, 2, 3
+
+# A lit cell burns for this many steps (shortest, longest). 4-5 is what the official fire CAL01 shows;
+# the hand formula was tuned with 1-2.
+BURN_STEPS = {"formula": (1, 2), "ml": (4, 5)}
+MODEL_FILE = Path(__file__).resolve().parent.parent / "models" / "spread_model.pkl"
 
 BASE_P = 0.58       # base ignition chance per neighbour per step
 WIND_K = 0.045      # how strongly wind speed (km/h) pushes the fire
@@ -100,10 +109,63 @@ def wind_factor(dr, dc, wind):
     return np.exp(WIND_K * wind["speed_kmh"] * np.cos(diff))
 
 
+# ---------------------------------------------------------------- spread probability
+@lru_cache(maxsize=1)
+def load_model():
+    if not MODEL_FILE.exists():
+        raise FileNotFoundError(f"{MODEL_FILE} not found: run ml/train_spread.py first")
+    import joblib
+    return joblib.load(MODEL_FILE)["model"]
+
+
+_cache = {}     # the 8 probability maps only change with the wind, so keep them
+
+
+def ignition_maps(state):
+    """For each of the 8 directions: chance that a cell, IF burning, lights that neighbour."""
+    terr, elev, wind = state["terrain"], state["elevation"], state["wind_grid"]
+    key = (state["spread_mode"], *(hash(a.tobytes()) for a in (
+        elev, terr["vegetation"], terr["moisture"], wind["dir_deg"], wind["speed_kmh"])))
+    if key in _cache:
+        return _cache[key]
+    fuel = terr["vegetation"] * (1 - terr["moisture"])        # how burnable each cell is
+    maps, rows = [], []
+    for dr, dc in NEIGHBOURS:
+        src, dst = _views(dr, dc)
+        dist = CELL_M * (1.414 if dr and dc else 1.0)
+        rise = np.degrees(np.arctan((elev[dst] - elev[src]) / dist))  # + uphill, - downhill
+        local_wind = {k: v[src] for k, v in wind.items()}             # wind at the burning cell
+        if state["spread_mode"] == "ml":
+            angle = np.radians(np.degrees(np.arctan2(dc, -dr)) - local_wind["dir_deg"])
+            toward = local_wind["speed_kmh"] / 3.6 * np.cos(angle)    # m/s blowing at the neighbour
+            # same column order as FEATURES in ml/train_spread.py
+            rows.append(np.column_stack([terr["vegetation"][dst].ravel(), terr["moisture"][dst].ravel(),
+                                         rise.ravel(), toward.ravel(),
+                                         np.full(rise.size, 141.42 if dr and dc else 100.0)]))
+        else:
+            p = BASE_P * fuel[dst] * wind_factor(dr, dc, local_wind) * np.exp(SLOPE_K * rise)
+            maps.append(np.clip(p * DIAG if dr and dc else p, 0, 1))
+    if state["spread_mode"] == "ml":
+        p_all = load_model().predict_proba(np.vstack(rows))[:, 1]
+        ends = np.cumsum([len(r) for r in rows])[:-1]
+        for (dr, dc), p in zip(NEIGHBOURS, np.split(p_all, ends)):
+            dst = _views(dr, dc)[1]
+            can_burn = terr["burnable"][dst]
+            maps.append(p.reshape(can_burn.shape) * can_burn)         # rock never burns
+    if len(_cache) > 200:
+        _cache.clear()
+    _cache[key] = maps
+    return maps
+
+
 # ---------------------------------------------------------------- simulation
-def init_state(seed=0, terrain=None, wind=None, ignitions=None, source="auto"):
+def init_state(seed=0, terrain=None, wind=None, ignitions=None, source="auto",
+               spread_mode="formula", burn_steps=None):
     """Start a new run. Same seed -> same run every time.
     With official data and no `wind` given, the wind follows the official hourly weather."""
+    if spread_mode not in ("formula", "ml"):
+        raise ValueError(f"spread_mode must be 'formula' or 'ml', not {spread_mode!r}")
+    burn_steps = burn_steps or BURN_STEPS[spread_mode]
     weather = None
     if terrain is None and use_official(source):
         official = load_data.load_official()
@@ -116,7 +178,7 @@ def init_state(seed=0, terrain=None, wind=None, ignitions=None, source="auto"):
     burn_left = np.zeros((N, N), dtype=np.int8)               # steps until a burning cell is burnt
     for r, c in ignitions:
         fire[r, c] = BURNING
-        burn_left[r, c] = 2
+        burn_left[r, c] = burn_steps[1]
     risk = terrain["vegetation"] * (1 - terrain["moisture"])  # simple static risk 0-1
     state = {
         "t": 0,
@@ -131,6 +193,8 @@ def init_state(seed=0, terrain=None, wind=None, ignitions=None, source="auto"):
         "ever_burned": fire == BURNING,                      # every cell that ever caught fire
         "rng": np.random.default_rng(seed),
         "seed": seed,
+        "spread_mode": spread_mode,
+        "burn_steps": burn_steps,
     }
     set_wind(state, weather[0] if weather else wind or {"dir_deg": 90.0, "speed_kmh": 15.0})
     state["metrics"] = _metrics(state)
@@ -156,29 +220,19 @@ def step(state, wind=None):
         state["weather"] = None
     elif state["weather"] and state["t"] % 6 == 0:
         set_wind(state, state["weather"][state["t"] // 6 % 24])
-    wind_grid = state["wind_grid"]
     fire, burn_left, rng = state["fire"], state["burn_left"], state["rng"]
-    terr, elev = state["terrain"], state["elevation"]
 
     burning = fire == BURNING
-    fuel = terr["vegetation"] * (1 - terr["moisture"])        # how burnable each cell is
     p_not = np.ones((N, N))                                   # chance a cell is NOT lit this step
-
-    for dr, dc in NEIGHBOURS:
+    for (dr, dc), p in zip(NEIGHBOURS, ignition_maps(state)):
         src, dst = _views(dr, dc)
-        dist = CELL_M * (1.414 if dr and dc else 1.0)
-        rise = np.degrees(np.arctan((elev[dst] - elev[src]) / dist))  # + uphill, - downhill
-        local_wind = {k: v[src] for k, v in wind_grid.items()}        # wind at the burning cell
-        p = BASE_P * fuel[dst] * wind_factor(dr, dc, local_wind) * np.exp(SLOPE_K * rise)
-        if dr and dc:
-            p *= DIAG
-        p = np.clip(p, 0, 1) * burning[src]                   # only from burning cells
-        p_not[dst] *= 1 - p
+        p_not[dst] *= 1 - p * burning[src]                    # only from burning cells
 
     # Draw the same amount of random numbers every step, whatever the fire looks like.
     # So with the same seed, every strategy faces exactly the same "luck" (fair comparison).
     roll = rng.random((N, N))
-    duration = rng.integers(1, 3, size=(N, N))               # 1 or 2 steps of burning
+    shortest, longest = state["burn_steps"]
+    duration = rng.integers(shortest, longest + 1, size=(N, N))
 
     lit = (fire == UNBURNT) & (roll < 1 - p_not)
 
@@ -186,7 +240,7 @@ def step(state, wind=None):
     burn_left[burning] -= 1
     fire[burning & (burn_left <= 0)] = BURNT
 
-    # newly lit cells burn for 1-2 steps
+    # newly lit cells start burning
     fire[lit] = BURNING
     state["ever_burned"] |= lit
     burn_left[lit] = duration[lit]

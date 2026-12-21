@@ -124,20 +124,23 @@ def can_suppress(unit, fire, at_risk):
 
 
 def suppress(unit, state):
-    """Treat the 3x3 area around the unit, as many cells as it has water for.
-    Order: burning cells first, then cells at risk, then other fuel. Rock is skipped."""
+    """One deployment: treat up to `water` cells around the unit. reach 1 = the 3x3 area only;
+    reach 2 = 3x3 first, then whatever is left over goes to the ring just outside it.
+    Order inside each: burning cells, then cells at risk, then other fuel. Rock is skipped."""
     fire, at_risk = state["fire"], at_risk_mask(state)
-    cells = [(r, c) for r in range(max(0, unit["y"] - 1), min(N, unit["y"] + 2))
-             for c in range(max(0, unit["x"] - 1), min(N, unit["x"] + 2))
+    y, x, k = unit["y"], unit["x"], state["reach"]
+    cells = [(r, c) for r in range(max(0, y - k), min(N, y + k + 1))
+             for c in range(max(0, x - k), min(N, x + k + 1))
              if fire[r, c] == BURNING or (fire[r, c] == UNBURNT and state["terrain"]["burnable"][r, c])]
-    cells.sort(key=lambda rc: 0 if fire[rc] == BURNING else 1 if at_risk[rc] else 2)
+    cells.sort(key=lambda rc: (max(abs(rc[0] - y), abs(rc[1] - x)) == 2,
+                               0 if fire[rc] == BURNING else 1 if at_risk[rc] else 2))
     cells = cells[:unit["water"]]
     for rc in cells:
         fire[rc] = SUPPRESSED
         state["burn_left"][rc] = 0
     unit["water"] -= len(cells)
     if not state["refill_at_base"]:
-        unit["water"] = unit["capacity"]        # alternative rule: ready again after the cooldown
+        unit["water"] = unit["capacity"]        # full again, but it must sit out its cooldown first
     unit["cooldown"] = unit["cooldown_steps"]
     unit["status"] = "suppressing"
     state["totals"]["water_used"] += len(cells)
@@ -215,7 +218,7 @@ def forecast(state, steps=FORECAST_STEPS, runs=FORECAST_RUNS):
                "ever_burned": state["ever_burned"].copy(),
                "terrain": state["terrain"], "elevation": state["elevation"],
                "wind_grid": state["wind_grid"], "weather": None,     # assume the wind stays as it is now
-               "metrics": {},
+               "metrics": {}, "spread_mode": state["spread_mode"], "burn_steps": state["burn_steps"],
                "rng": np.random.default_rng([state["seed"], state["t"], k, 777])}
         for _ in range(steps):
             engine.step(sim)
@@ -379,21 +382,25 @@ def update_metrics(state):
 
 # ---------------------------------------------------------------- full run
 def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
-                 max_steps=60, source="auto", refill_at_base=True):
+                 max_steps=60, source="auto", refill_at_base=False,
+                 spread_mode="formula", burn_steps=None, reach=1):
     """Run fire + units. n_units: None = all official units (or 4 generic ones).
     wind_schedule: {step: {"dir_deg", "speed_kmh"}}, applied from that step. Steps before the first
     entry follow the official hourly weather (15 km/h east on synthetic terrain).
-    refill_at_base: True = walk back to the start cell to refill; False = ready after the cooldown.
+    refill_at_base: False (default) = capacity per deployment, then the unit stays where it is for its
+    cooldown; True = capacity is a tank, refilled at the start cell. See docs/assumptions.md.
+    spread_mode, burn_steps: see sim/engine.py. reach: see suppress().
     Returns {"metrics": final metrics, "history": one entry per step, "state": final state}."""
     wind_schedule = wind_schedule or {}
     pick_target = STRATEGIES[strategy] if isinstance(strategy, str) else strategy
-    state = engine.init_state(seed=seed, wind=wind_schedule.get(0), source=source)
+    state = engine.init_state(seed=seed, wind=wind_schedule.get(0), source=source,
+                              spread_mode=spread_mode, burn_steps=burn_steps)
     if engine.use_official(source):
         specs = load_data.load_official()["units"][:n_units]
     else:
         specs = generic_units(4 if n_units is None else n_units)
     state["units"] = make_units(specs)
-    state["refill_at_base"] = refill_at_base
+    state["refill_at_base"], state["reach"] = refill_at_base, reach
     state["totals"] = {"water_used": 0, "distance_m": 0.0, "containment_step": None,
                        "safety_blocks": 0}
     update_metrics(state)

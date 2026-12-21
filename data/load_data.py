@@ -153,21 +153,50 @@ def clean_weather(log):
     return df
 
 
-def weather_fields(stations):
-    """24 hourly maps (list of dicts of 64x64 arrays), inverse-distance weighted from stations."""
+def _field(s):
+    """One set of station readings -> 64x64 maps, inverse-distance weighted. Gaps are skipped."""
     rows, cols = np.mgrid[0:N, 0:N]
     x, y = (cols + 0.5) * CELL_M, (N - 1 - rows + 0.5) * CELL_M      # cell centres
-    fields = []
-    for hour in range(24):
-        s = stations[stations.hour == hour]
-        d2 = (x[..., None] - s.x_m.to_numpy()) ** 2 + (y[..., None] - s.y_m.to_numpy()) ** 2
+    m = {}
+    for c in ("speed_ms", "east", "north", "temp_c", "humidity_pct"):
+        k = s[s[c].notna()]
+        d2 = (x[..., None] - k.x_m.to_numpy()) ** 2 + (y[..., None] - k.y_m.to_numpy()) ** 2
         w = 1 / np.maximum(d2, 1.0)
-        w /= w.sum(axis=-1, keepdims=True)
-        m = {c: w @ s[c].to_numpy() for c in ("speed_ms", "east", "north", "temp_c", "humidity_pct")}
-        fields.append({"dir_deg": np.degrees(np.arctan2(m["east"], m["north"])) % 360,
-                       "speed_kmh": m["speed_ms"] * 3.6,
-                       "temp_c": m["temp_c"], "humidity_pct": m["humidity_pct"]})
-    return fields
+        m[c] = (w / w.sum(axis=-1, keepdims=True)) @ k[c].to_numpy()
+    return {"dir_deg": np.degrees(np.arctan2(m["east"], m["north"])) % 360,
+            "speed_kmh": m["speed_ms"] * 3.6,
+            "temp_c": m["temp_c"], "humidity_pct": m["humidity_pct"]}
+
+
+def weather_fields(stations):
+    """24 hourly maps (list of dicts of 64x64 arrays)."""
+    return [_field(stations[stations.hour == hour]) for hour in range(24)]
+
+
+def packet_weather(scenario="CAL01", log=None):
+    """The real wind of one official fire, from weather_packets.csv, as a wind schedule
+    {step: maps}. Uses the time of measurement, so it is for checking the engine afterwards,
+    not for live prediction (packets arrive a few steps late)."""
+    df = pd.read_csv(RAW.parent / "weather_packets.csv")
+    df = df[df.scenario_id == scenario]
+    n_raw = len(df)
+    df = df.drop_duplicates("packet_id")
+    speed = df.wind_speed.where(df.speed_unit == "m/s", df.wind_speed / 3.6)
+    bad_speed = speed.notna() & ~((df.wind_speed >= 0) & (speed <= 40))
+    bad_dir = df.wind_from_deg.notna() & ~df.wind_from_deg.between(0, 360)
+    bad_temp = df.temp_c.notna() & ~df.temp_c.between(-10, 55)
+    bad_hum = df.humidity_pct.notna() & ~df.humidity_pct.between(0, 100)
+    towards = np.radians((df.wind_from_deg + 180) % 360).mask(bad_dir)
+    df = df.assign(speed_ms=speed.mask(bad_speed), east=np.sin(towards), north=np.cos(towards),
+                   temp_c=df.temp_c.mask(bad_temp), humidity_pct=df.humidity_pct.mask(bad_hum))
+    if log is not None:
+        _note(log, f"packets {scenario}", "duplicate packets", f"{n_raw} rows", f"{len(df)} rows",
+              f"removed {n_raw - len(df)}", "same packet_id sent twice")
+        for name, bad, valid in (("wind speed", bad_speed, "0-40 m/s"), ("wind direction", bad_dir, "0-360"),
+                                 ("temperature", bad_temp, "-10 to 55 C"), ("humidity", bad_hum, "0-100 %")):
+            _note(log, f"packets {scenario}", f"impossible {name}", f"{int(bad.sum())} rows", "0",
+                  f"ignored (valid: {valid})", "sensor error; the map uses the other stations")
+    return {int(step): _field(s) for step, s in df.groupby("event_step")}
 
 
 # ---------------------------------------------------------------- historical + resources
@@ -209,6 +238,8 @@ def main():
     data = load_official()
     log = list(data["log"])
     history = clean_transitions(log)
+    if (RAW.parent / "weather_packets.csv").exists():
+        packet_weather("CAL01", log)
     CLEAN.mkdir(parents=True, exist_ok=True)
     history.to_csv(CLEAN / "historical_transitions.csv", index=False)
 

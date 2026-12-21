@@ -9,7 +9,8 @@ from sim.engine import init_state, step, N, STEP_MIN
 
 SEED, STEPS = 42, 30
 
-state = init_state(seed=SEED, wind={"dir_deg": 90, "speed_kmh": 15})   # wind blowing east
+# synthetic terrain: does not need the data files, and its numbers never change
+state = init_state(seed=SEED, wind={"dir_deg": 90, "speed_kmh": 15}, source="synthetic")   # wind blowing east
 print(f"Fire starts at centre ({N // 2}, {N // 2}), wind {state['wind']}")
 for _ in range(STEPS):
     state = step(state)
@@ -18,7 +19,7 @@ for _ in range(STEPS):
           f"burned cells = {m['burned_cells']:4d}  contained = {m['contained']}")
 
 # Same seed must give exactly the same fire
-again = init_state(seed=SEED, wind={"dir_deg": 90, "speed_kmh": 15})
+again = init_state(seed=SEED, wind={"dir_deg": 90, "speed_kmh": 15}, source="synthetic")
 for _ in range(STEPS):
     again = step(again)
 assert (again["fire"] == state["fire"]).all(), "same seed gave a different result!"

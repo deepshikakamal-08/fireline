@@ -6,8 +6,12 @@ Cell states: 0 unburnt, 1 burning, 2 burnt, 3 suppressed (never burns).
 Chance that a burning cell lights one of its 8 neighbours:
     p = BASE_P * veg * (1 - moisture) * wind_factor * slope_factor
 Wind direction is where the wind blows TO, in compass degrees (0 = north/up, 90 = east/right).
+
+Uses the official terrain + hourly weather when data/official/ exists, else synthetic terrain.
 """
 import numpy as np
+
+from data import load_data
 
 N = 64              # grid size (cells per side)
 CELL_M = 100        # metres per cell
@@ -35,7 +39,7 @@ def _smooth_noise(rng, passes=6):
 
 def make_synthetic_terrain(seed=0):
     """Fake Nilgiris-like terrain: two hills and a valley.
-    Will be replaced by real data from data/load_data.py."""
+    Fallback for when the official data is not on this computer."""
     rng = np.random.default_rng(seed)
     r, c = np.mgrid[0:N, 0:N]
 
@@ -54,7 +58,15 @@ def make_synthetic_terrain(seed=0):
     moisture = np.clip(0.1 + 0.4 * low + 0.25 * _smooth_noise(rng), 0, 1)
 
     return {"elevation": elevation, "slope": slope,
-            "vegetation": vegetation, "moisture": moisture}
+            "vegetation": vegetation, "moisture": moisture,
+            "burnable": np.ones((N, N), dtype=bool)}
+
+
+def use_official(source):
+    """source: "official", "synthetic", or "auto" (official if the files are there)."""
+    if source == "official" and not load_data.available():
+        raise FileNotFoundError(f"official data not found in {load_data.RAW}")
+    return source == "official" or (source == "auto" and load_data.available())
 
 
 # ---------------------------------------------------------------- helpers
@@ -66,6 +78,21 @@ def _views(dr, dc):
     return src, dst
 
 
+def set_wind(state, wind):
+    """wind = {"dir_deg", "speed_kmh"}: single numbers, or 64x64 maps (each cell its own wind).
+    state["wind"] keeps the average for display, state["wind_grid"] is what the fire feels."""
+    direction, speed = wind["dir_deg"], wind["speed_kmh"]
+    state["wind_grid"] = {"dir_deg": np.broadcast_to(direction, (N, N)),
+                          "speed_kmh": np.broadcast_to(speed, (N, N))}
+    if np.ndim(direction):                                   # average direction as arrows
+        rad = np.radians(direction)
+        direction = np.degrees(np.arctan2(np.sin(rad).mean(), np.cos(rad).mean())) % 360
+    state["wind"] = {"dir_deg": float(direction), "speed_kmh": float(np.mean(speed))}
+    for key in ("temp_c", "humidity_pct"):                   # shown on screen, not used for spread
+        if key in wind:
+            state[key] = wind[key]
+
+
 def wind_factor(dr, dc, wind):
     """>1 when spreading downwind, <1 when spreading against the wind."""
     spread_deg = np.degrees(np.arctan2(dc, -dr))             # compass bearing of this neighbour
@@ -74,9 +101,17 @@ def wind_factor(dr, dc, wind):
 
 
 # ---------------------------------------------------------------- simulation
-def init_state(seed=0, terrain=None, wind=None, ignitions=((N // 2, N // 2),)):
-    """Start a new run. Same seed -> same run every time."""
+def init_state(seed=0, terrain=None, wind=None, ignitions=None, source="auto"):
+    """Start a new run. Same seed -> same run every time.
+    With official data and no `wind` given, the wind follows the official hourly weather."""
+    weather = None
+    if terrain is None and use_official(source):
+        official = load_data.load_official()
+        terrain = official["terrain"]
+        weather = official["weather"] if wind is None else None
+        ignitions = ignitions or [official["ignition"]]
     terrain = terrain or make_synthetic_terrain(seed)
+    ignitions = ignitions or [(N // 2, N // 2)]
     fire = np.zeros((N, N), dtype=np.int8)
     burn_left = np.zeros((N, N), dtype=np.int8)               # steps until a burning cell is burnt
     for r, c in ignitions:
@@ -88,7 +123,7 @@ def init_state(seed=0, terrain=None, wind=None, ignitions=((N // 2, N // 2),)):
         "fire": fire,
         "risk": risk / risk.max(),
         "elevation": terrain["elevation"],
-        "wind": dict(wind or {"dir_deg": 90.0, "speed_kmh": 15.0}),
+        "weather": weather,                                  # 24 hourly maps, or None
         "units": [],
         "metrics": {},
         "terrain": terrain,
@@ -97,6 +132,7 @@ def init_state(seed=0, terrain=None, wind=None, ignitions=((N // 2, N // 2),)):
         "rng": np.random.default_rng(seed),
         "seed": seed,
     }
+    set_wind(state, weather[0] if weather else wind or {"dir_deg": 90.0, "speed_kmh": 15.0})
     state["metrics"] = _metrics(state)
     return state
 
@@ -113,9 +149,14 @@ def _metrics(state):
 
 
 def step(state, wind=None):
-    """Advance the fire by one step (10 minutes). Pass wind={...} to change the wind."""
+    """Advance the fire by one step (10 minutes). Pass wind={...} to take over the wind;
+    otherwise it follows the hourly weather, if there is any."""
     if wind is not None:
-        state["wind"] = dict(wind)
+        set_wind(state, wind)
+        state["weather"] = None
+    elif state["weather"] and state["t"] % 6 == 0:
+        set_wind(state, state["weather"][state["t"] // 6 % 24])
+    wind_grid = state["wind_grid"]
     fire, burn_left, rng = state["fire"], state["burn_left"], state["rng"]
     terr, elev = state["terrain"], state["elevation"]
 
@@ -127,7 +168,8 @@ def step(state, wind=None):
         src, dst = _views(dr, dc)
         dist = CELL_M * (1.414 if dr and dc else 1.0)
         rise = np.degrees(np.arctan((elev[dst] - elev[src]) / dist))  # + uphill, - downhill
-        p = BASE_P * fuel[dst] * wind_factor(dr, dc, state["wind"]) * np.exp(SLOPE_K * rise)
+        local_wind = {k: v[src] for k, v in wind_grid.items()}        # wind at the burning cell
+        p = BASE_P * fuel[dst] * wind_factor(dr, dc, local_wind) * np.exp(SLOPE_K * rise)
         if dr and dc:
             p *= DIAG
         p = np.clip(p, 0, 1) * burning[src]                   # only from burning cells

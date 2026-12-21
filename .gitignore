@@ -224,3 +224,6 @@ __marimo__/
 
 # Fireline generated pictures
 outputs/
+# Organisers' data: unzip it here yourself
+data/official/
+data/clean/

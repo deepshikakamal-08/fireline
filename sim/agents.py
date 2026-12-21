@@ -7,11 +7,12 @@ import heapq
 import math
 import numpy as np
 
+from data import load_data
 from sim import engine
 from sim.engine import N, CELL_M, STEP_MIN, UNBURNT, BURNING, SUPPRESSED
 
-CAPACITY = 100          # water per unit
-SUPPRESS_COST = 20      # water per 3x3 suppression
+MIN_CELLS = 3           # with less than this left, go and refill
+FLAT_M_MIN = 1000 / 60 * 6 * math.exp(-3.5 * 0.05)   # Tobler's speed on flat ground: 84 m/min
 MAX_SLOPE_DEG = 30      # steeper cells are impassable
 SAFETY_RADIUS = 3       # cells
 SAFETY_CONE_DEG = 45    # "downwind" = within 45 degrees of the wind direction
@@ -78,60 +79,73 @@ def _shift_any(mask, radius):
     return out
 
 
-def at_risk_mask(fire):
-    """Unburnt cells touching a burning cell."""
-    return (fire == UNBURNT) & _shift_any(fire == BURNING, 1)
+def at_risk_mask(state):
+    """Unburnt cells touching a burning cell (rock is never at risk)."""
+    fire = state["fire"]
+    return (fire == UNBURNT) & state["terrain"]["burnable"] & _shift_any(fire == BURNING, 1)
 
 
 def danger_mask(state):
     """SAFETY RULE: cells uphill AND downwind of a burning cell within 3 cells."""
-    fire, elev, wind = state["fire"], state["elevation"], state["wind"]
-    burning = fire == BURNING
+    fire, elev, wind = state["fire"], state["elevation"], state["wind_grid"]
+    burning = (fire == BURNING) & (wind["speed_kmh"] > 0)
     danger = np.zeros((N, N), dtype=bool)
-    if wind["speed_kmh"] <= 0:
-        return danger
     cos_cone = math.cos(math.radians(SAFETY_CONE_DEG))
     for dr in range(-SAFETY_RADIUS, SAFETY_RADIUS + 1):
         for dc in range(-SAFETY_RADIUS, SAFETY_RADIUS + 1):
             if dr == dc == 0:
                 continue
             bearing = math.degrees(math.atan2(dc, -dr))          # from burning cell to this cell
-            if math.cos(math.radians(bearing - wind["dir_deg"])) < cos_cone:
-                continue                                         # not downwind
             src, dst = engine._views(dr, dc)                     # src = burning cell, dst = cell at risk
-            danger[dst] |= burning[src] & (elev[dst] > elev[src])  # ...and uphill of it
+            downwind = np.cos(np.radians(bearing - wind["dir_deg"][src])) >= cos_cone
+            danger[dst] |= burning[src] & downwind & (elev[dst] > elev[src])  # ...and uphill of it
     return danger
 
 
 # ---------------------------------------------------------------- units
-def make_units(n_units=4, base=DEFAULT_BASE):
-    return [{"id": i, "x": base[1], "y": base[0], "water": CAPACITY, "cooldown": 0,
-             "target": None, "status": "idle", "path": [], "refill_left": 0,
-             "trail": [(base[0], base[1])]} for i in range(n_units)]
+def generic_units(n=4, base=DEFAULT_BASE):
+    """Fallback when there is no official resources.csv."""
+    return [{"id": f"G{i + 1}", "base": base, "speed_m_min": FLAT_M_MIN, "capacity": 45,
+             "cooldown_steps": 1} for i in range(n)]
+
+
+def make_units(specs):
+    """Turn unit descriptions into live units. water = cells it can still suppress."""
+    return [{**s, "x": s["base"][1], "y": s["base"][0], "water": s["capacity"], "cooldown": 0,
+             "target": None, "status": "idle", "path": [], "refill_left": 0, "carry": 0.0,
+             "trail": [s["base"]]} for s in specs]
 
 
 def can_suppress(unit, fire, at_risk):
     r, c = unit["y"], unit["x"]
     box = (slice(max(0, r - 1), r + 2), slice(max(0, c - 1), c + 2))
-    return (unit["cooldown"] == 0 and unit["water"] >= SUPPRESS_COST
+    return (unit["cooldown"] == 0 and unit["water"] > 0
             and bool(np.any(fire[box] == BURNING) or np.any(at_risk[box])))
 
 
 def suppress(unit, state):
-    """Put out a 3x3 area around the unit: burning and unburnt cells become suppressed."""
-    r, c = unit["y"], unit["x"]
-    box = (slice(max(0, r - 1), r + 2), slice(max(0, c - 1), c + 2))
-    area = state["fire"][box]
-    area[(area == UNBURNT) | (area == BURNING)] = SUPPRESSED
-    state["burn_left"][box] = 0
-    unit["water"] -= SUPPRESS_COST
-    unit["cooldown"] = 1
+    """Treat the 3x3 area around the unit, as many cells as it has water for.
+    Order: burning cells first, then cells at risk, then other fuel. Rock is skipped."""
+    fire, at_risk = state["fire"], at_risk_mask(state)
+    cells = [(r, c) for r in range(max(0, unit["y"] - 1), min(N, unit["y"] + 2))
+             for c in range(max(0, unit["x"] - 1), min(N, unit["x"] + 2))
+             if fire[r, c] == BURNING or (fire[r, c] == UNBURNT and state["terrain"]["burnable"][r, c])]
+    cells.sort(key=lambda rc: 0 if fire[rc] == BURNING else 1 if at_risk[rc] else 2)
+    cells = cells[:unit["water"]]
+    for rc in cells:
+        fire[rc] = SUPPRESSED
+        state["burn_left"][rc] = 0
+    unit["water"] -= len(cells)
+    if not state["refill_at_base"]:
+        unit["water"] = unit["capacity"]        # alternative rule: ready again after the cooldown
+    unit["cooldown"] = unit["cooldown_steps"]
     unit["status"] = "suppressing"
-    state["totals"]["water_used"] += SUPPRESS_COST
+    state["totals"]["water_used"] += len(cells)
 
 
 def move_unit(unit, state, goal, goal_radius, danger, elev):
-    """Walk along an A* path for up to 10 minutes. The safety rule can block a step."""
+    """Walk along an A* path for up to 10 minutes. The safety rule can block a step.
+    Tobler gives the slowdown on slopes; the unit's own speed sets its pace on flat ground."""
     fire, totals = state["fire"], state["totals"]
     impassable = (state["terrain"]["slope"] > MAX_SLOPE_DEG) | (fire == BURNING)
     if unit.get("firebreak"):                   # optimised units plan AROUND danger zones up front
@@ -140,7 +154,9 @@ def move_unit(unit, state, goal, goal_radius, danger, elev):
     if not unit["path"] or unit["target"] != goal:
         unit["path"] = astar(here, goal, goal_radius, elev, impassable) or []
         unit["target"] = goal
-    budget, rerouted = float(STEP_MIN), False
+    # minutes left over from last step count too, else a slow unit could never cross a steep cell
+    budget, rerouted = STEP_MIN + unit["carry"], False
+    unit["carry"] = 0.0
     while unit["path"]:
         nxt = unit["path"][0]
         if impassable[nxt]:                     # fire moved onto our path: replan
@@ -154,7 +170,9 @@ def move_unit(unit, state, goal, goal_radius, danger, elev):
             unit["path"] = astar(here, goal, goal_radius, elev, impassable | danger) or []
             continue
         minutes, dist = move_minutes(elev, here, nxt)
+        minutes *= FLAT_M_MIN / unit["speed_m_min"]
         if minutes > budget:
+            unit["carry"] = budget
             break
         budget -= minutes
         unit["path"].pop(0)
@@ -163,7 +181,7 @@ def move_unit(unit, state, goal, goal_radius, danger, elev):
         unit["trail"].append(here)
         totals["distance_m"] += dist
         if (unit["status"] == "moving" and not unit.get("firebreak")
-                and can_suppress(unit, fire, at_risk_mask(fire))):
+                and can_suppress(unit, fire, at_risk_mask(state))):
             unit["path"] = []                   # reached the fire: stop and suppress next step
             break
 
@@ -196,7 +214,8 @@ def forecast(state, steps=FORECAST_STEPS, runs=FORECAST_RUNS):
         sim = {"t": state["t"], "fire": state["fire"].copy(), "burn_left": state["burn_left"].copy(),
                "ever_burned": state["ever_burned"].copy(),
                "terrain": state["terrain"], "elevation": state["elevation"],
-               "wind": dict(state["wind"]), "metrics": {},
+               "wind_grid": state["wind_grid"], "weather": None,     # assume the wind stays as it is now
+               "metrics": {},
                "rng": np.random.default_rng([state["seed"], state["t"], k, 777])}
         for _ in range(steps):
             engine.step(sim)
@@ -280,7 +299,8 @@ def plan_assignment(state):
     cost = np.zeros((len(units), len(targets)))
     for i in range(len(units)):
         for j, (cell, p) in enumerate(targets):
-            travel = minutes[i][cell] if np.isfinite(minutes[i][cell]) else 1e6
+            travel = minutes[i][cell] * FLAT_M_MIN / units[i]["speed_m_min"]
+            travel = travel if np.isfinite(travel) else 1e6
             cost[i, j] = travel - PRIORITY_WEIGHT * p / top   # cheap to reach + important = low cost
     rows, cols = linear_sum_assignment(cost)
     for i, j in zip(rows, cols):
@@ -308,32 +328,33 @@ STRATEGIES = {"baseline": baseline_target, "optimised": optimised_target}
 
 def units_step(state, strategy):
     """Every unit takes one action for this 10-minute step."""
-    fire, base = state["fire"], state["base"]
+    fire = state["fire"]
     elev = state["elevation"].tolist()
     danger = danger_mask(state)
-    at_risk = at_risk_mask(fire)
+    at_risk = at_risk_mask(state)
     for u in state["units"]:
+        base = u["base"]
         if u["cooldown"] > 0:                                   # resting after suppressing
             u["cooldown"] -= 1
             continue
-        if u["status"] != "refilling" and u["water"] < SUPPRESS_COST:
+        if u["status"] != "refilling" and u["water"] < MIN_CELLS:
             u["status"], u["path"] = "refilling", []
         if u["status"] == "refilling":
             if (u["y"], u["x"]) == base:
                 if u["refill_left"] == 0:
                     u["refill_left"] = 2                        # refill over 2 steps
-                u["water"] = min(CAPACITY, u["water"] + CAPACITY // 2)
+                u["water"] = min(u["capacity"], u["water"] + u["capacity"] // 2)
                 u["refill_left"] -= 1
                 if u["refill_left"] == 0:
-                    u["water"], u["status"], u["target"] = CAPACITY, "idle", None
+                    u["water"], u["status"], u["target"] = u["capacity"], "idle", None
             else:
                 move_unit(u, state, base, 0, danger, elev)
             continue
         at_firebreak = (u.get("firebreak") and u["target"] == (u["y"], u["x"])
-                        and fire[u["target"]] == UNBURNT and u["water"] >= SUPPRESS_COST)
+                        and fire[u["target"]] == UNBURNT and u["water"] > 0)
         if at_firebreak or can_suppress(u, fire, at_risk):
             suppress(u, state)
-            at_risk = at_risk_mask(fire)
+            at_risk = at_risk_mask(state)
             continue
         if u["target"] is None or fire[u["target"]] != BURNING:  # target gone: pick a new one
             u["status"] = "idle"
@@ -357,15 +378,22 @@ def update_metrics(state):
 
 
 # ---------------------------------------------------------------- full run
-def run_scenario(seed=42, strategy="baseline", n_units=4, wind_schedule=None,
-                 max_steps=60, base=DEFAULT_BASE):
-    """Run fire + units. wind_schedule: {step: {"dir_deg", "speed_kmh"}}, applied from that step.
+def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
+                 max_steps=60, source="auto", refill_at_base=True):
+    """Run fire + units. n_units: None = all official units (or 4 generic ones).
+    wind_schedule: {step: {"dir_deg", "speed_kmh"}}, applied from that step. Steps before the first
+    entry follow the official hourly weather (15 km/h east on synthetic terrain).
+    refill_at_base: True = walk back to the start cell to refill; False = ready after the cooldown.
     Returns {"metrics": final metrics, "history": one entry per step, "state": final state}."""
-    wind_schedule = wind_schedule or {0: {"dir_deg": 90, "speed_kmh": 15}}
+    wind_schedule = wind_schedule or {}
     pick_target = STRATEGIES[strategy] if isinstance(strategy, str) else strategy
-    state = engine.init_state(seed=seed, wind=wind_schedule.get(0))
-    state["base"] = base
-    state["units"] = make_units(n_units, base)
+    state = engine.init_state(seed=seed, wind=wind_schedule.get(0), source=source)
+    if engine.use_official(source):
+        specs = load_data.load_official()["units"][:n_units]
+    else:
+        specs = generic_units(4 if n_units is None else n_units)
+    state["units"] = make_units(specs)
+    state["refill_at_base"] = refill_at_base
     state["totals"] = {"water_used": 0, "distance_m": 0.0, "containment_step": None,
                        "safety_blocks": 0}
     update_metrics(state)

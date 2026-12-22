@@ -495,6 +495,9 @@ def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
         update_metrics(state)
         history.append({**state["metrics"], "t": state["t"],
                         "burning": int(np.sum(state["fire"] == BURNING)),
+                        # for replay in the app
+                        "fire": state["fire"].copy(), "burn_left": state["burn_left"].copy(),
+                        "cooldown": [u["cooldown"] for u in state["units"]],
                         "units": [(u["id"], u["x"], u["y"], u["status"], u["water"])
                                   for u in state["units"]]})
         if state["metrics"]["containment_step"] is not None:

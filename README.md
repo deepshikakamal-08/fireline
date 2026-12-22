@@ -2,6 +2,17 @@
 
 Forest fire simulation and response planning for the Nilgiris. Team Zero Downtime, Ooty Hacks 2026.
 
+## Run the app
+
+Put the official data into `data/official/` first. From this folder:
+
+```powershell
+..\venv\Scripts\python.exe -m streamlit run app.py
+```
+
+It works offline. `demo/` holds five saved fires, so the demo starts at once (rebuild: `python -m demo.replay`).
+Test: `python test_app.py` clicks through every tab with the internet blocked.
+
 ## Adaption
 
 | Step | What we did |

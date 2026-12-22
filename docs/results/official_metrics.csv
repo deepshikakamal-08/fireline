@@ -1,0 +1,321 @@
+area,wind,strategy,seed,burned_ha,containment_min,distance_km,deployments,km_per_deployment
+3x3 only,A: official weather,baseline,200,1767,nan,43.3,49,0.883673469387755
+3x3 only,A: official weather,baseline,201,1946,nan,39.552,49,0.8071836734693878
+3x3 only,A: official weather,baseline,202,1139,nan,44.546,47,0.9477872340425532
+3x3 only,A: official weather,baseline,203,1019,nan,45.487,48,0.9476458333333334
+3x3 only,A: official weather,baseline,204,1571,nan,40.769,50,0.81538
+3x3 only,A: official weather,baseline,205,1980,nan,41.725,49,0.851530612244898
+3x3 only,A: official weather,baseline,206,722,nan,43.99,47,0.9359574468085107
+3x3 only,A: official weather,baseline,207,1582,nan,39.569,52,0.7609423076923078
+3x3 only,A: official weather,baseline,208,1340,nan,43.428,52,0.8351538461538461
+3x3 only,A: official weather,baseline,209,860,nan,42.556,51,0.8344313725490196
+3x3 only,A: official weather,baseline,210,1288,nan,41.366,52,0.7955
+3x3 only,A: official weather,baseline,211,2123,nan,41.832,47,0.8900425531914894
+3x3 only,A: official weather,baseline,212,1938,nan,42.759,46,0.9295434782608696
+3x3 only,A: official weather,baseline,213,2027,nan,40.666,51,0.7973725490196077
+3x3 only,A: official weather,baseline,214,2125,nan,39.786,49,0.8119591836734694
+3x3 only,A: official weather,baseline,215,1315,nan,41.011,50,0.8202200000000001
+3x3 only,A: official weather,baseline,216,1744,nan,41.332,44,0.9393636363636364
+3x3 only,A: official weather,baseline,217,1032,nan,46.387,49,0.9466734693877551
+3x3 only,A: official weather,baseline,218,1439,nan,42.883,50,0.8576600000000001
+3x3 only,A: official weather,baseline,219,2570,nan,43.356,42,1.0322857142857143
+3x3 only,A: official weather,baseline,220,1137,nan,43.97,52,0.845576923076923
+3x3 only,A: official weather,baseline,221,2255,nan,40.749,46,0.8858478260869566
+3x3 only,A: official weather,baseline,222,1153,nan,44.159,52,0.8492115384615384
+3x3 only,A: official weather,baseline,223,1547,nan,46.021,49,0.9392040816326531
+3x3 only,A: official weather,baseline,224,2020,nan,42.407,48,0.8834791666666666
+3x3 only,A: official weather,baseline,225,1824,nan,40.6,51,0.7960784313725491
+3x3 only,A: official weather,baseline,226,1662,nan,40.707,49,0.8307551020408164
+3x3 only,A: official weather,baseline,227,1500,nan,40.725,51,0.7985294117647059
+3x3 only,A: official weather,baseline,228,887,nan,45.449,49,0.927530612244898
+3x3 only,A: official weather,baseline,229,905,nan,43.521,49,0.8881836734693878
+3x3 only,A: official weather,baseline,230,2423,nan,42.463,48,0.8846458333333334
+3x3 only,A: official weather,baseline,231,2031,nan,41.049,49,0.8377346938775511
+3x3 only,A: official weather,baseline,232,4,70,24.285,2,12.1425
+3x3 only,A: official weather,baseline,233,2349,nan,41.435,45,0.9207777777777778
+3x3 only,A: official weather,baseline,234,1423,nan,41.028,50,0.82056
+3x3 only,A: official weather,baseline,235,1609,nan,45.294,49,0.9243673469387754
+3x3 only,A: official weather,baseline,236,11,140,25.599,9,2.844333333333333
+3x3 only,A: official weather,baseline,237,1284,nan,42.266,51,0.8287450980392157
+3x3 only,A: official weather,baseline,238,1244,nan,41.493,49,0.846795918367347
+3x3 only,A: official weather,baseline,239,990,nan,43.732,51,0.8574901960784314
+3x3 only,A: official weather,hybrid,200,1667,nan,53.595,49,1.0937755102040816
+3x3 only,A: official weather,hybrid,201,860,nan,51.988,52,0.9997692307692307
+3x3 only,A: official weather,hybrid,202,527,nan,51.681,41,1.2605121951219511
+3x3 only,A: official weather,hybrid,203,796,nan,57.167,49,1.1666734693877552
+3x3 only,A: official weather,hybrid,204,1062,nan,64.144,47,1.3647659574468087
+3x3 only,A: official weather,hybrid,205,797,nan,50.463,52,0.9704423076923077
+3x3 only,A: official weather,hybrid,206,525,nan,47.442,49,0.968204081632653
+3x3 only,A: official weather,hybrid,207,720,nan,54.584,46,1.186608695652174
+3x3 only,A: official weather,hybrid,208,560,nan,57.757,47,1.228872340425532
+3x3 only,A: official weather,hybrid,209,430,nan,51.953,45,1.1545111111111113
+3x3 only,A: official weather,hybrid,210,349,nan,49.091,43,1.1416511627906978
+3x3 only,A: official weather,hybrid,211,841,nan,54.802,50,1.09604
+3x3 only,A: official weather,hybrid,212,428,nan,49.398,40,1.23495
+3x3 only,A: official weather,hybrid,213,729,nan,52.329,48,1.0901875
+3x3 only,A: official weather,hybrid,214,1458,nan,55.857,50,1.11714
+3x3 only,A: official weather,hybrid,215,506,nan,57.567,47,1.2248297872340426
+3x3 only,A: official weather,hybrid,216,950,nan,58.254,47,1.2394468085106383
+3x3 only,A: official weather,hybrid,217,661,nan,50.484,43,1.174046511627907
+3x3 only,A: official weather,hybrid,218,328,nan,52.842,42,1.258142857142857
+3x3 only,A: official weather,hybrid,219,1767,nan,56.598,50,1.13196
+3x3 only,A: official weather,hybrid,220,774,nan,52.677,51,1.0328823529411764
+3x3 only,A: official weather,hybrid,221,598,nan,53.481,45,1.1884666666666668
+3x3 only,A: official weather,hybrid,222,386,nan,52.036,48,1.0840833333333333
+3x3 only,A: official weather,hybrid,223,1049,nan,49.167,48,1.0243125
+3x3 only,A: official weather,hybrid,224,645,nan,50.205,49,1.0245918367346938
+3x3 only,A: official weather,hybrid,225,534,nan,52.87,50,1.0574
+3x3 only,A: official weather,hybrid,226,463,nan,51.646,43,1.2010697674418604
+3x3 only,A: official weather,hybrid,227,571,nan,52.502,49,1.071469387755102
+3x3 only,A: official weather,hybrid,228,595,nan,51.946,47,1.1052340425531915
+3x3 only,A: official weather,hybrid,229,541,nan,49.008,44,1.1138181818181818
+3x3 only,A: official weather,hybrid,230,1407,nan,53.984,55,0.9815272727272728
+3x3 only,A: official weather,hybrid,231,1244,nan,58.216,49,1.1880816326530612
+3x3 only,A: official weather,hybrid,232,5,90,24.868,3,8.289333333333333
+3x3 only,A: official weather,hybrid,233,537,nan,52.412,42,1.2479047619047619
+3x3 only,A: official weather,hybrid,234,1235,nan,62.716,50,1.25432
+3x3 only,A: official weather,hybrid,235,1408,nan,55.974,48,1.1661249999999999
+3x3 only,A: official weather,hybrid,236,11,140,25.316,9,2.8128888888888888
+3x3 only,A: official weather,hybrid,237,804,nan,54.336,48,1.132
+3x3 only,A: official weather,hybrid,238,429,nan,52.429,47,1.1155106382978723
+3x3 only,A: official weather,hybrid,239,589,nan,53.298,46,1.1586521739130435
+3x3 only,B: official + shift to north at step 20,baseline,200,2046,nan,38.845,52,0.7470192307692307
+3x3 only,B: official + shift to north at step 20,baseline,201,2376,nan,39.545,47,0.8413829787234043
+3x3 only,B: official + shift to north at step 20,baseline,202,1217,nan,39.4,52,0.7576923076923077
+3x3 only,B: official + shift to north at step 20,baseline,203,783,nan,45.432,52,0.8736923076923078
+3x3 only,B: official + shift to north at step 20,baseline,204,2184,nan,39.418,51,0.7729019607843137
+3x3 only,B: official + shift to north at step 20,baseline,205,2447,nan,39.676,50,0.79352
+3x3 only,B: official + shift to north at step 20,baseline,206,790,nan,43.439,51,0.8517450980392157
+3x3 only,B: official + shift to north at step 20,baseline,207,1991,nan,41.152,50,0.82304
+3x3 only,B: official + shift to north at step 20,baseline,208,1617,nan,41.642,53,0.7856981132075472
+3x3 only,B: official + shift to north at step 20,baseline,209,872,nan,40.749,51,0.799
+3x3 only,B: official + shift to north at step 20,baseline,210,1488,nan,43.421,50,0.86842
+3x3 only,B: official + shift to north at step 20,baseline,211,2541,nan,42.442,49,0.8661632653061224
+3x3 only,B: official + shift to north at step 20,baseline,212,2077,nan,40.076,54,0.7421481481481481
+3x3 only,B: official + shift to north at step 20,baseline,213,2433,nan,36.814,55,0.6693454545454546
+3x3 only,B: official + shift to north at step 20,baseline,214,2055,nan,39.728,51,0.7789803921568628
+3x3 only,B: official + shift to north at step 20,baseline,215,2098,nan,41.018,51,0.8042745098039216
+3x3 only,B: official + shift to north at step 20,baseline,216,2408,nan,40.542,51,0.7949411764705883
+3x3 only,B: official + shift to north at step 20,baseline,217,1389,nan,40.842,52,0.7854230769230769
+3x3 only,B: official + shift to north at step 20,baseline,218,1799,nan,44.273,50,0.88546
+3x3 only,B: official + shift to north at step 20,baseline,219,2729,nan,44.473,46,0.9668043478260869
+3x3 only,B: official + shift to north at step 20,baseline,220,1322,nan,41.366,52,0.7955
+3x3 only,B: official + shift to north at step 20,baseline,221,2563,nan,38.504,53,0.7264905660377358
+3x3 only,B: official + shift to north at step 20,baseline,222,1373,nan,41.142,51,0.8067058823529413
+3x3 only,B: official + shift to north at step 20,baseline,223,2374,nan,41.673,53,0.7862830188679245
+3x3 only,B: official + shift to north at step 20,baseline,224,2501,nan,41.507,51,0.8138627450980391
+3x3 only,B: official + shift to north at step 20,baseline,225,1963,nan,37.138,50,0.74276
+3x3 only,B: official + shift to north at step 20,baseline,226,1501,nan,39.593,50,0.7918600000000001
+3x3 only,B: official + shift to north at step 20,baseline,227,1752,nan,40.932,50,0.81864
+3x3 only,B: official + shift to north at step 20,baseline,228,903,nan,40.235,51,0.788921568627451
+3x3 only,B: official + shift to north at step 20,baseline,229,1389,nan,39.976,51,0.783843137254902
+3x3 only,B: official + shift to north at step 20,baseline,230,2658,nan,39.949,51,0.7833137254901961
+3x3 only,B: official + shift to north at step 20,baseline,231,2419,nan,41.887,51,0.8213137254901961
+3x3 only,B: official + shift to north at step 20,baseline,232,4,70,24.285,2,12.1425
+3x3 only,B: official + shift to north at step 20,baseline,233,2767,nan,42.649,47,0.9074255319148936
+3x3 only,B: official + shift to north at step 20,baseline,234,1856,nan,38.314,53,0.7229056603773585
+3x3 only,B: official + shift to north at step 20,baseline,235,2312,nan,38.986,53,0.7355849056603773
+3x3 only,B: official + shift to north at step 20,baseline,236,11,140,25.599,9,2.844333333333333
+3x3 only,B: official + shift to north at step 20,baseline,237,2032,nan,42.373,50,0.84746
+3x3 only,B: official + shift to north at step 20,baseline,238,1425,nan,39.007,52,0.7501346153846153
+3x3 only,B: official + shift to north at step 20,baseline,239,1352,nan,43.476,50,0.86952
+3x3 only,B: official + shift to north at step 20,hybrid,200,2056,nan,49.267,51,0.9660196078431373
+3x3 only,B: official + shift to north at step 20,hybrid,201,1727,nan,46.077,53,0.869377358490566
+3x3 only,B: official + shift to north at step 20,hybrid,202,76,310,33.534,20,1.6766999999999999
+3x3 only,B: official + shift to north at step 20,hybrid,203,449,nan,55.826,43,1.2982790697674418
+3x3 only,B: official + shift to north at step 20,hybrid,204,1410,nan,61.416,47,1.306723404255319
+3x3 only,B: official + shift to north at step 20,hybrid,205,478,nan,56.733,46,1.2333260869565217
+3x3 only,B: official + shift to north at step 20,hybrid,206,360,nan,47.684,50,0.95368
+3x3 only,B: official + shift to north at step 20,hybrid,207,614,nan,55.633,45,1.236288888888889
+3x3 only,B: official + shift to north at step 20,hybrid,208,792,nan,49.998,49,1.0203673469387755
+3x3 only,B: official + shift to north at step 20,hybrid,209,620,nan,47.942,53,0.9045660377358491
+3x3 only,B: official + shift to north at step 20,hybrid,210,359,nan,50.556,44,1.149
+3x3 only,B: official + shift to north at step 20,hybrid,211,1128,nan,52.346,51,1.026392156862745
+3x3 only,B: official + shift to north at step 20,hybrid,212,107,310,34.972,21,1.6653333333333333
+3x3 only,B: official + shift to north at step 20,hybrid,213,248,430,36.872,34,1.084470588235294
+3x3 only,B: official + shift to north at step 20,hybrid,214,1585,nan,54.457,50,1.08914
+3x3 only,B: official + shift to north at step 20,hybrid,215,622,nan,58.357,46,1.2686304347826087
+3x3 only,B: official + shift to north at step 20,hybrid,216,1181,nan,56.157,52,1.0799423076923076
+3x3 only,B: official + shift to north at step 20,hybrid,217,323,nan,48.035,44,1.0917045454545453
+3x3 only,B: official + shift to north at step 20,hybrid,218,455,nan,56.509,47,1.2023191489361702
+3x3 only,B: official + shift to north at step 20,hybrid,219,1308,nan,56.043,52,1.07775
+3x3 only,B: official + shift to north at step 20,hybrid,220,557,nan,56.791,47,1.2083191489361702
+3x3 only,B: official + shift to north at step 20,hybrid,221,490,nan,49.291,53,0.9300188679245283
+3x3 only,B: official + shift to north at step 20,hybrid,222,526,nan,57.247,47,1.2180212765957448
+3x3 only,B: official + shift to north at step 20,hybrid,223,1264,nan,49.877,48,1.0391041666666667
+3x3 only,B: official + shift to north at step 20,hybrid,224,721,nan,48.315,53,0.9116037735849056
+3x3 only,B: official + shift to north at step 20,hybrid,225,802,nan,50.591,44,1.1497954545454545
+3x3 only,B: official + shift to north at step 20,hybrid,226,473,nan,55.333,48,1.1527708333333333
+3x3 only,B: official + shift to north at step 20,hybrid,227,630,nan,61.254,49,1.2500816326530613
+3x3 only,B: official + shift to north at step 20,hybrid,228,507,nan,53.157,51,1.0422941176470588
+3x3 only,B: official + shift to north at step 20,hybrid,229,272,nan,48.535,43,1.128720930232558
+3x3 only,B: official + shift to north at step 20,hybrid,230,1683,nan,53.657,54,0.9936481481481481
+3x3 only,B: official + shift to north at step 20,hybrid,231,1395,nan,58.598,47,1.2467659574468084
+3x3 only,B: official + shift to north at step 20,hybrid,232,5,90,24.868,3,8.289333333333333
+3x3 only,B: official + shift to north at step 20,hybrid,233,374,nan,50.832,43,1.182139534883721
+3x3 only,B: official + shift to north at step 20,hybrid,234,814,nan,61.975,49,1.264795918367347
+3x3 only,B: official + shift to north at step 20,hybrid,235,1971,nan,56.93,48,1.1860416666666667
+3x3 only,B: official + shift to north at step 20,hybrid,236,11,140,25.316,9,2.8128888888888888
+3x3 only,B: official + shift to north at step 20,hybrid,237,1384,nan,52.112,52,1.0021538461538462
+3x3 only,B: official + shift to north at step 20,hybrid,238,249,nan,48.574,47,1.0334893617021277
+3x3 only,B: official + shift to north at step 20,hybrid,239,505,nan,48.925,41,1.193292682926829
+up to full capacity,A: official weather,baseline,200,739,nan,45.807,49,0.9348367346938776
+up to full capacity,A: official weather,baseline,201,1692,nan,44.297,49,0.9040204081632652
+up to full capacity,A: official weather,baseline,202,15,110,25.051,5,5.010199999999999
+up to full capacity,A: official weather,baseline,203,107,350,38.979,28,1.3921071428571428
+up to full capacity,A: official weather,baseline,204,1240,nan,47.253,49,0.9643469387755103
+up to full capacity,A: official weather,baseline,205,869,nan,53.249,48,1.1093541666666666
+up to full capacity,A: official weather,baseline,206,11,100,24.609,6,4.101500000000001
+up to full capacity,A: official weather,baseline,207,33,170,27.765,12,2.31375
+up to full capacity,A: official weather,baseline,208,10,90,24.651,4,6.16275
+up to full capacity,A: official weather,baseline,209,23,130,24.168,7,3.4525714285714284
+up to full capacity,A: official weather,baseline,210,89,310,38.293,21,1.8234761904761905
+up to full capacity,A: official weather,baseline,211,939,nan,45.704,51,0.8961568627450981
+up to full capacity,A: official weather,baseline,212,26,130,25.975,8,3.246875
+up to full capacity,A: official weather,baseline,213,56,230,30.703,16,1.9189375
+up to full capacity,A: official weather,baseline,214,1732,nan,43.214,51,0.8473333333333333
+up to full capacity,A: official weather,baseline,215,478,580,49.267,49,1.0054489795918369
+up to full capacity,A: official weather,baseline,216,1016,nan,50.842,45,1.1298222222222223
+up to full capacity,A: official weather,baseline,217,938,nan,47.867,50,0.95734
+up to full capacity,A: official weather,baseline,218,80,270,35.562,18,1.9756666666666665
+up to full capacity,A: official weather,baseline,219,2456,nan,47.508,43,1.1048372093023255
+up to full capacity,A: official weather,baseline,220,595,nan,48.591,50,0.97182
+up to full capacity,A: official weather,baseline,221,776,nan,46.687,49,0.9527959183673469
+up to full capacity,A: official weather,baseline,222,25,140,26.423,9,2.9358888888888885
+up to full capacity,A: official weather,baseline,223,614,nan,51.632,50,1.03264
+up to full capacity,A: official weather,baseline,224,33,170,28.213,10,2.8213
+up to full capacity,A: official weather,baseline,225,18,90,23.668,6,3.9446666666666665
+up to full capacity,A: official weather,baseline,226,587,nan,52.191,46,1.1345869565217392
+up to full capacity,A: official weather,baseline,227,9,70,24.151,3,8.050333333333333
+up to full capacity,A: official weather,baseline,228,23,150,26.316,9,2.924
+up to full capacity,A: official weather,baseline,229,10,80,24.285,3,8.095
+up to full capacity,A: official weather,baseline,230,772,nan,46.332,53,0.874188679245283
+up to full capacity,A: official weather,baseline,231,937,nan,48.349,51,0.9480196078431372
+up to full capacity,A: official weather,baseline,232,4,70,24.285,2,12.1425
+up to full capacity,A: official weather,baseline,233,524,nan,49.215,49,1.0043877551020408
+up to full capacity,A: official weather,baseline,234,1300,nan,45.09,52,0.8671153846153847
+up to full capacity,A: official weather,baseline,235,60,250,34.072,19,1.793263157894737
+up to full capacity,A: official weather,baseline,236,7,80,24.492,5,4.8984000000000005
+up to full capacity,A: official weather,baseline,237,43,180,26.658,13,2.0506153846153845
+up to full capacity,A: official weather,baseline,238,15,90,24.392,6,4.065333333333333
+up to full capacity,A: official weather,baseline,239,60,250,33.624,16,2.1015
+up to full capacity,A: official weather,hybrid,200,733,nan,54.905,50,1.0981
+up to full capacity,A: official weather,hybrid,201,652,nan,50.046,49,1.02134693877551
+up to full capacity,A: official weather,hybrid,202,43,210,31.444,15,2.0962666666666667
+up to full capacity,A: official weather,hybrid,203,344,nan,53.977,36,1.499361111111111
+up to full capacity,A: official weather,hybrid,204,470,nan,51.139,45,1.1364222222222222
+up to full capacity,A: official weather,hybrid,205,57,180,26.809,10,2.6809000000000003
+up to full capacity,A: official weather,hybrid,206,11,100,25.375,5,5.075
+up to full capacity,A: official weather,hybrid,207,299,580,49.608,45,1.1023999999999998
+up to full capacity,A: official weather,hybrid,208,10,90,24.485,4,6.12125
+up to full capacity,A: official weather,hybrid,209,32,160,27.806,10,2.7806
+up to full capacity,A: official weather,hybrid,210,41,160,26.758,10,2.6757999999999997
+up to full capacity,A: official weather,hybrid,211,361,nan,53.47,39,1.371025641025641
+up to full capacity,A: official weather,hybrid,212,26,130,25.834,8,3.22925
+up to full capacity,A: official weather,hybrid,213,531,nan,51.756,43,1.2036279069767442
+up to full capacity,A: official weather,hybrid,214,1000,nan,55.495,50,1.1098999999999999
+up to full capacity,A: official weather,hybrid,215,352,nan,51.422,41,1.2541951219512195
+up to full capacity,A: official weather,hybrid,216,52,200,28.048,11,2.5498181818181815
+up to full capacity,A: official weather,hybrid,217,22,130,25.934,9,2.881555555555556
+up to full capacity,A: official weather,hybrid,218,321,590,53.212,41,1.2978536585365854
+up to full capacity,A: official weather,hybrid,219,964,nan,58.554,50,1.1710800000000001
+up to full capacity,A: official weather,hybrid,220,30,130,25.934,9,2.881555555555556
+up to full capacity,A: official weather,hybrid,221,255,550,49.588,32,1.549625
+up to full capacity,A: official weather,hybrid,222,21,110,25.192,6,4.198666666666667
+up to full capacity,A: official weather,hybrid,223,71,210,29.596,13,2.2766153846153845
+up to full capacity,A: official weather,hybrid,224,413,nan,49.939,46,1.0856304347826087
+up to full capacity,A: official weather,hybrid,225,40,160,27.548,12,2.2956666666666665
+up to full capacity,A: official weather,hybrid,226,75,260,32.934,19,1.7333684210526314
+up to full capacity,A: official weather,hybrid,227,9,90,24.209,6,4.034833333333333
+up to full capacity,A: official weather,hybrid,228,32,160,26.316,10,2.6315999999999997
+up to full capacity,A: official weather,hybrid,229,10,80,23.785,4,5.94625
+up to full capacity,A: official weather,hybrid,230,567,nan,52.012,51,1.019843137254902
+up to full capacity,A: official weather,hybrid,231,1082,nan,60.944,49,1.2437551020408164
+up to full capacity,A: official weather,hybrid,232,5,90,24.868,3,8.289333333333333
+up to full capacity,A: official weather,hybrid,233,591,nan,55.66,48,1.1595833333333332
+up to full capacity,A: official weather,hybrid,234,702,nan,49.539,48,1.0320625
+up to full capacity,A: official weather,hybrid,235,548,nan,55.581,50,1.11162
+up to full capacity,A: official weather,hybrid,236,7,80,24.268,5,4.8536
+up to full capacity,A: official weather,hybrid,237,77,260,32.958,17,1.938705882352941
+up to full capacity,A: official weather,hybrid,238,34,190,29.496,13,2.268923076923077
+up to full capacity,A: official weather,hybrid,239,28,160,28.548,10,2.8548
+up to full capacity,B: official + shift to north at step 20,baseline,200,716,nan,44.139,50,0.88278
+up to full capacity,B: official + shift to north at step 20,baseline,201,1386,nan,50.905,47,1.0830851063829787
+up to full capacity,B: official + shift to north at step 20,baseline,202,15,110,25.051,5,5.010199999999999
+up to full capacity,B: official + shift to north at step 20,baseline,203,82,260,33.258,19,1.750421052631579
+up to full capacity,B: official + shift to north at step 20,baseline,204,1248,nan,43.39,49,0.8855102040816326
+up to full capacity,B: official + shift to north at step 20,baseline,205,850,nan,46.935,49,0.9578571428571429
+up to full capacity,B: official + shift to north at step 20,baseline,206,11,100,24.609,6,4.101500000000001
+up to full capacity,B: official + shift to north at step 20,baseline,207,33,170,27.765,12,2.31375
+up to full capacity,B: official + shift to north at step 20,baseline,208,10,90,24.651,4,6.16275
+up to full capacity,B: official + shift to north at step 20,baseline,209,23,130,24.168,7,3.4525714285714284
+up to full capacity,B: official + shift to north at step 20,baseline,210,73,260,33.658,19,1.7714736842105263
+up to full capacity,B: official + shift to north at step 20,baseline,211,793,nan,52.067,49,1.0625918367346938
+up to full capacity,B: official + shift to north at step 20,baseline,212,26,130,25.975,8,3.246875
+up to full capacity,B: official + shift to north at step 20,baseline,213,55,230,30.703,16,1.9189375
+up to full capacity,B: official + shift to north at step 20,baseline,214,1522,nan,43.283,53,0.8166603773584906
+up to full capacity,B: official + shift to north at step 20,baseline,215,100,300,36.09,21,1.7185714285714286
+up to full capacity,B: official + shift to north at step 20,baseline,216,1438,nan,42.914,51,0.8414509803921569
+up to full capacity,B: official + shift to north at step 20,baseline,217,127,340,37.986,28,1.356642857142857
+up to full capacity,B: official + shift to north at step 20,baseline,218,80,270,34.69,19,1.8257894736842104
+up to full capacity,B: official + shift to north at step 20,baseline,219,2491,nan,42.473,49,0.8667959183673469
+up to full capacity,B: official + shift to north at step 20,baseline,220,83,300,34.048,23,1.4803478260869567
+up to full capacity,B: official + shift to north at step 20,baseline,221,159,420,43.532,33,1.319151515151515
+up to full capacity,B: official + shift to north at step 20,baseline,222,25,140,26.423,9,2.9358888888888885
+up to full capacity,B: official + shift to north at step 20,baseline,223,127,340,36.114,27,1.3375555555555554
+up to full capacity,B: official + shift to north at step 20,baseline,224,33,170,28.213,10,2.8213
+up to full capacity,B: official + shift to north at step 20,baseline,225,18,90,23.668,6,3.9446666666666665
+up to full capacity,B: official + shift to north at step 20,baseline,226,176,440,43.332,35,1.238057142857143
+up to full capacity,B: official + shift to north at step 20,baseline,227,9,70,24.151,3,8.050333333333333
+up to full capacity,B: official + shift to north at step 20,baseline,228,23,150,26.316,9,2.924
+up to full capacity,B: official + shift to north at step 20,baseline,229,10,80,24.285,3,8.095
+up to full capacity,B: official + shift to north at step 20,baseline,230,172,380,37.638,29,1.2978620689655171
+up to full capacity,B: official + shift to north at step 20,baseline,231,119,310,34.755,25,1.3902
+up to full capacity,B: official + shift to north at step 20,baseline,232,4,70,24.285,2,12.1425
+up to full capacity,B: official + shift to north at step 20,baseline,233,130,370,38.193,29,1.317
+up to full capacity,B: official + shift to north at step 20,baseline,234,1274,nan,53.863,49,1.0992448979591836
+up to full capacity,B: official + shift to north at step 20,baseline,235,53,230,33.307,18,1.850388888888889
+up to full capacity,B: official + shift to north at step 20,baseline,236,7,80,24.492,5,4.8984000000000005
+up to full capacity,B: official + shift to north at step 20,baseline,237,43,180,26.658,13,2.0506153846153845
+up to full capacity,B: official + shift to north at step 20,baseline,238,15,90,24.392,6,4.065333333333333
+up to full capacity,B: official + shift to north at step 20,baseline,239,55,230,32.758,15,2.183866666666667
+up to full capacity,B: official + shift to north at step 20,hybrid,200,280,470,43.449,36,1.2069166666666666
+up to full capacity,B: official + shift to north at step 20,hybrid,201,232,540,45.787,43,1.064813953488372
+up to full capacity,B: official + shift to north at step 20,hybrid,202,43,210,31.444,15,2.0962666666666667
+up to full capacity,B: official + shift to north at step 20,hybrid,203,240,470,46.614,34,1.371
+up to full capacity,B: official + shift to north at step 20,hybrid,204,187,380,38.779,25,1.55116
+up to full capacity,B: official + shift to north at step 20,hybrid,205,57,180,26.809,10,2.6809000000000003
+up to full capacity,B: official + shift to north at step 20,hybrid,206,11,100,25.375,5,5.075
+up to full capacity,B: official + shift to north at step 20,hybrid,207,90,300,34.217,24,1.4257083333333334
+up to full capacity,B: official + shift to north at step 20,hybrid,208,10,90,24.485,4,6.12125
+up to full capacity,B: official + shift to north at step 20,hybrid,209,32,160,27.806,10,2.7806
+up to full capacity,B: official + shift to north at step 20,hybrid,210,41,160,26.758,10,2.6757999999999997
+up to full capacity,B: official + shift to north at step 20,hybrid,211,524,nan,53.191,42,1.266452380952381
+up to full capacity,B: official + shift to north at step 20,hybrid,212,26,130,25.834,8,3.22925
+up to full capacity,B: official + shift to north at step 20,hybrid,213,209,390,42.7,28,1.5250000000000001
+up to full capacity,B: official + shift to north at step 20,hybrid,214,1242,nan,56.298,48,1.1728750000000001
+up to full capacity,B: official + shift to north at step 20,hybrid,215,128,310,35.065,23,1.5245652173913042
+up to full capacity,B: official + shift to north at step 20,hybrid,216,52,200,28.048,11,2.5498181818181815
+up to full capacity,B: official + shift to north at step 20,hybrid,217,22,130,25.934,9,2.881555555555556
+up to full capacity,B: official + shift to north at step 20,hybrid,218,150,360,36.797,22,1.672590909090909
+up to full capacity,B: official + shift to north at step 20,hybrid,219,558,nan,63.495,43,1.476627906976744
+up to full capacity,B: official + shift to north at step 20,hybrid,220,30,130,25.934,9,2.881555555555556
+up to full capacity,B: official + shift to north at step 20,hybrid,221,374,nan,49.125,47,1.0452127659574468
+up to full capacity,B: official + shift to north at step 20,hybrid,222,21,110,25.192,6,4.198666666666667
+up to full capacity,B: official + shift to north at step 20,hybrid,223,71,210,29.596,13,2.2766153846153845
+up to full capacity,B: official + shift to north at step 20,hybrid,224,111,300,33.483,21,1.5944285714285713
+up to full capacity,B: official + shift to north at step 20,hybrid,225,40,160,27.548,12,2.2956666666666665
+up to full capacity,B: official + shift to north at step 20,hybrid,226,75,240,31.444,18,1.746888888888889
+up to full capacity,B: official + shift to north at step 20,hybrid,227,9,90,24.209,6,4.034833333333333
+up to full capacity,B: official + shift to north at step 20,hybrid,228,32,160,26.316,10,2.6315999999999997
+up to full capacity,B: official + shift to north at step 20,hybrid,229,10,80,23.785,4,5.94625
+up to full capacity,B: official + shift to north at step 20,hybrid,230,563,nan,56.76,47,1.2076595744680851
+up to full capacity,B: official + shift to north at step 20,hybrid,231,929,nan,57.412,47,1.221531914893617
+up to full capacity,B: official + shift to north at step 20,hybrid,232,5,90,24.868,3,8.289333333333333
+up to full capacity,B: official + shift to north at step 20,hybrid,233,299,nan,57.378,45,1.2750666666666666
+up to full capacity,B: official + shift to north at step 20,hybrid,234,248,400,41.432,32,1.29475
+up to full capacity,B: official + shift to north at step 20,hybrid,235,424,nan,55.502,43,1.2907441860465116
+up to full capacity,B: official + shift to north at step 20,hybrid,236,7,80,24.268,5,4.8536
+up to full capacity,B: official + shift to north at step 20,hybrid,237,74,240,32.176,16,2.011
+up to full capacity,B: official + shift to north at step 20,hybrid,238,34,190,29.496,13,2.268923076923077
+up to full capacity,B: official + shift to north at step 20,hybrid,239,28,160,28.548,10,2.8548

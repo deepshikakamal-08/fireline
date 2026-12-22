@@ -104,13 +104,16 @@ def kpi_bar():
     fire, end = run["fire"][t], int(run["contained_step"])
     busy, burning = int((run["status"][t] > 0).sum()), int((fire == 1).sum())
     if 0 < end <= t:
-        state, note = "✔ Contained", f"at T+{end * 10} min"
+        state, note = f"✔ {end * 10} min", "contained"
     elif t == LAST:
-        state, note = "✖ Not contained", "10 hours over"
+        state, note = "✖ None", "not contained in 10 h"
     else:
         state, note = "▲ Active", f"{burning} cell{'s' * (burning != 1)} burning"
+    km, treated = run["distance_km"][t], int(run["deployments"][t])
+    per_treatment = f"{km / treated:.1f} km per deployment" if treated else "no deployment yet"
     items = [("Burned area", f"{run['burned'][t]:,} ha", s.strategy), ("Active units", f"{busy} / {len(UNITS)}", ""),
-             ("Cells suppressed", int((fire == 3).sum()), ""), ("Clock", f"T+{t * 10} min", ""), ("Status", state, note)]
+             ("Cells suppressed", int((fire == 3).sum()), ""), ("Distance walked", f"{km:.1f} km", per_treatment),
+             ("Clock", f"T+{t * 10} min", ""), ("Containment time", state, note)]
     html("<div class='kpis'>" + "".join(
         f"<div class='kpi{' main' if i == 0 else ''}'><small>{a}</small><strong>{b}</strong><em>{c}</em></div>"
         for i, (a, b, c) in enumerate(items)) + "</div>")
@@ -174,7 +177,8 @@ def strategy_race():
     for col, (name, (run, colour)) in zip((c1, c2), runs.items()):
         with col:
             end = int(run["contained_step"])
-            title(f"{name} · {run['burned'][t]:,} ha" + (f" · contained at T+{end * 10} min" if 0 < end <= t else ""))
+            title(f"{name} · {run['burned'][t]:,} ha" + (f" · contained at T+{end * 10} min" if 0 < end <= t else "")
+                  + f" · {run['distance_km'][t]:.0f} km walked")
             plot(get_map(name, s.shifted, s.seed, t, False, 430), f"race_{name}")
     base, ours = (r["burned"] for r, _ in runs.values())
     with c3:
@@ -204,9 +208,11 @@ def strategy_race():
         title("Fires contained within 10 hours (higher is better)")
         plot(charts.bars(cases, {n: ([int(v.split("(")[1].rstrip("%)")) / 100 for v in d.Contained], None, c)
                                  for n, (d, c) in parts.items()}, "Share of fires", percent=True), "contained_40")
-    st.dataframe(table, hide_index=True, width="stretch")
-    st.caption("The hybrid burns less on average in all four cases, but not in every single fire, and it does not contain "
-               "fires faster. Its switching point (15 burning cells) was chosen on other fires. The rules do not say "
+    title("All official criteria, mean ± std")
+    st.dataframe(get_tables(RESULTS / "official_metrics.md")[0], hide_index=True, width="stretch")
+    st.caption("The hybrid burns less on average in all four cases, but not in every single fire. It does **not** contain "
+               "fires faster, and its units walk further: about 10 km more with the 3x3 area. Containment time counts "
+               "contained fires only. Its switching point (15 burning cells) was chosen on other fires. The rules do not say "
                "whether a unit treats only its 3x3 area or up to its full capacity, so we tested both.")
 
 

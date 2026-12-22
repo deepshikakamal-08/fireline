@@ -69,6 +69,8 @@ def record(job):
     r = {"fire": [start["fire"]] + [h["fire"] for h in history],
          "burn_left": [start["burn_left"]] + [h["burn_left"] for h in history],
          "burned": [1] + [h["burned_cells"] for h in history],
+         "distance_km": [0.0] + [h["distance_m"] / 1000 for h in history],       # all units together, so far
+         "deployments": [0] + [h["deployments"] for h in history],
          "x": [[u["base"][1] for u in units]] + [[h["units"][i][1] for i in ids] for h in history],
          "y": [[u["base"][0] for u in units]] + [[h["units"][i][2] for i in ids] for h in history],
          "status": [[0] * len(units)] + [[status(h, i) for i in ids] for h in history]}

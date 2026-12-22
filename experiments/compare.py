@@ -7,6 +7,8 @@ Options (the output files get the same ending):
     --refill    units walk back to their start cell to refill (see docs/assumptions_and_limitations.md)
     --reach2    units may also treat the ring outside their 3x3 area, up to their capacity
     --formula   the fire spreads with the hand formula instead of the ML model
+    --official  the official criteria instead: BASELINE vs HYBRID on the 40 test fires (seeds 200-239), both area
+                rules. Burned area, containment time, distance walked. Outputs: outputs/official_metrics.md, .csv
 
 Outputs: outputs/comparison.csv, comparison_runs.csv, comparison.png, side_by_side.png
 """
@@ -74,7 +76,84 @@ def one_run(job):
     return row
 
 
+# ---------------------------------------------------------------- official evaluation criteria
+AREAS = {1: "3x3 only", 2: "up to full capacity"}
+
+
+def official_run(job):
+    """One fire: burned area, containment time (first step with zero burning cells) and the way walked by all units."""
+    reach, wind, strat, seed = job
+    m = run_scenario(seed, strat, None, wind_schedule(wind), MAX_STEPS, "official", spread_mode="ml", reach=reach)["metrics"]
+    km, step = m["distance_m"] / 1000, m["containment_step"]
+    return {"area": AREAS[reach], "wind": wind, "strategy": strat, "seed": seed, "burned_ha": m["burned_cells"],
+            "containment_min": step * STEP_MIN if step else np.nan, "distance_km": km, "deployments": m["deployments"],
+            "km_per_deployment": km / m["deployments"] if m["deployments"] else np.nan}
+
+
+def official_metrics():
+    def show(v, digits=0):
+        v = v[~np.isnan(v)]
+        return f"{v.mean():.{digits}f} ± {v.std():.{digits}f}" if len(v) else "never"
+
+    def difference(gap, digits=0):
+        gap = gap[~np.isnan(gap)]
+        margin = 1.96 * gap.std(ddof=1) / np.sqrt(len(gap))
+        return f"{gap.mean():+.{digits}f} ({gap.mean() - margin:+.{digits}f} to {gap.mean() + margin:+.{digits}f})"
+
+    seeds = range(200, 240)                          # the same 40 fires as experiments/test_hybrid.py
+    jobs = [(r, w, s, seed) for r in AREAS for w in WINDS for s in ("baseline", "hybrid") for seed in seeds]
+    with ProcessPoolExecutor(8) as pool:
+        assert min(pool.map(fire_alone, [(s, "ml") for s in seeds])) >= MIN_FIRE, "a test fire dies by itself"
+        runs = list(pool.map(official_run, jobs, chunksize=4))
+    os.makedirs("outputs", exist_ok=True)
+    with open("outputs/official_metrics.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(runs[0]))
+        w.writeheader()
+        w.writerows(runs)
+
+    first = ["| Area rule | Wind | Strategy | Burned area (ha) | Contained | Containment time (min) | Total distance (km) | "
+             "Deployments | Distance per deployment (km) |", "|" + "---|" * 9]
+    second = ["| Area rule | Wind | Burned area (ha) | Total distance (km) | Distance per deployment (km) | "
+              "Hybrid walked less in | Contained by both | Their time: baseline (min) | hybrid (min) | difference (min) |",
+              "|" + "---|" * 10]
+    for area in AREAS.values():
+        for wind in WINDS:
+            v = {s: {k: np.array([r[k] for r in runs if (r["area"], r["wind"], r["strategy"]) == (area, wind, s)], float)
+                     for k in ("burned_ha", "containment_min", "distance_km", "deployments", "km_per_deployment")}
+                 for s in ("baseline", "hybrid")}
+            for s, d in v.items():
+                n = int((~np.isnan(d["containment_min"])).sum())
+                first.append(f"| {area} | {wind[0]} | {s} | {show(d['burned_ha'])} | {n}/{len(seeds)} ({n / len(seeds):.0%}) | "
+                             f"{show(d['containment_min'])} | {show(d['distance_km'], 1)} | {show(d['deployments'])} | "
+                             f"{show(d['km_per_deployment'], 2)} |")
+            b, h = v["baseline"], v["hybrid"]
+            both = ~np.isnan(b["containment_min"]) & ~np.isnan(h["containment_min"])
+            time_b, time_h = b["containment_min"][both], h["containment_min"][both]
+            gap = {k: h[k] - b[k] for k in b}
+            second.append(f"| {area} | {wind[0]} | {difference(gap['burned_ha'])} | {difference(gap['distance_km'], 1)} | "
+                          f"{difference(gap['km_per_deployment'], 2)} | {int((gap['distance_km'] < 0).sum())}/{len(seeds)} | "
+                          f"{both.sum()} | {show(time_b)} | {show(time_h)} | "
+                          f"{difference(time_h - time_b) if both.sum() >= 10 else 'too few fires'} |")
+    lines = ["# Official evaluation criteria: baseline vs hybrid", "",
+             f"The same {len(seeds)} fires for both (seeds {seeds[0]}-{seeds[-1]}), ML fire engine, 6 official units, 10 hours. "
+             "Mean ± std over the fires. Nothing was tuned for these numbers.", "", *first, "",
+             "- **Containment time:** first step with zero burning cells. Only contained fires count, so always read it "
+             "together with the share of contained fires.",
+             "- **Total distance:** the paths walked by all 6 units together, until the fire is contained or 10 hours are over.",
+             "- **Deployment:** one unit treats cells once. Distance per deployment = total distance / deployments of that fire.",
+             f"- Wind {WINDS[0]}. Wind {WINDS[1]}.", "",
+             "## Hybrid minus baseline, on the same fires", "",
+             "In brackets: 95% range. If it includes 0, the difference is not certain. Below 0 = the hybrid needs less.", "",
+             *second, "",
+             "The last columns compare the time only on fires that both strategies contained. Otherwise a strategy that also "
+             "contains difficult fires, which take longer, would look slow."]
+    open("outputs/official_metrics.md", "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
 def main():
+    if "--official" in sys.argv:
+        return official_metrics()
     refill, mode = "--refill" in sys.argv, "formula" if "--formula" in sys.argv else "ml"
     reach = 2 if "--reach2" in sys.argv else 1
     ending = ("_refill" if refill else "") + ("_reach2" if reach == 2 else "") + ("_formula" if mode == "formula" else "")

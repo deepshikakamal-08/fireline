@@ -204,6 +204,7 @@ def suppress(unit, state):
     unit["cooldown"] = unit["cooldown_steps"]
     unit["status"] = "suppressing"
     state["totals"]["water_used"] += len(cells)
+    state["totals"]["deployments"] += 1
 
 
 def move_unit(unit, state, goal, goal_radius, danger, walks):
@@ -512,7 +513,7 @@ def update_metrics(state):
     t, m = state["totals"], state["metrics"]
     if t["containment_step"] is None and not np.any(state["fire"] == BURNING):
         t["containment_step"] = state["t"]
-    m.update(water_used=t["water_used"], distance_m=round(t["distance_m"]),
+    m.update(water_used=t["water_used"], deployments=t["deployments"], distance_m=round(t["distance_m"]),
              containment_step=t["containment_step"], safety_blocks=t["safety_blocks"])
 
 
@@ -542,7 +543,7 @@ def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
     state["refill_at_base"], state["reach"] = refill_at_base, reach
     state["hybrid"] = hybrid or HYBRID_RULE[reach]
     state["log"] = log
-    state["totals"] = {"water_used": 0, "distance_m": 0.0, "containment_step": None,
+    state["totals"] = {"water_used": 0, "deployments": 0, "distance_m": 0.0, "containment_step": None,
                        "safety_blocks": 0}
     update_metrics(state)
     history = []

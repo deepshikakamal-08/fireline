@@ -12,11 +12,11 @@ html, body, .stApp, .stApp button, .stApp input { font-family: "Segoe UI", syste
 .brand span { font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: var(--text); }
 .brand i { margin-left: auto; font-style: normal; font-size: 13px; color: var(--dim); }
 
-.kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
 .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; }
 .kpi small { display: block; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--dim); }
-.kpi strong { font-size: 28px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.kpi em { font-style: normal; font-size: 13px; color: var(--dim); margin-left: 6px; }
+.kpi strong { font-size: 26px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi em { display: block; min-height: 18px; font-style: normal; font-size: 13px; color: var(--dim); }
 .kpi.main { border-left: 4px solid var(--accent); }
 @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
 

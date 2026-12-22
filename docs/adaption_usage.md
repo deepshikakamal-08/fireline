@@ -27,8 +27,20 @@ Adaption profiled the data, and trained and validated a model across folds.
 **Slope and wind work together.** Ignition is most frequent where steep uphill meets strong wind towards the
 cell, up to 62%. It is near zero downhill with the wind blowing away.
 
+![Adaption heatmap: ignition rate by slope and wind](screenshots/adaption_heatmap.png)
+*Bottom right: steepest uphill and strongest wind towards the cell, 62%. Top left: steepest downhill and wind away, 0%.*
+
 **Which inputs matter most** (permutation importance):
 wind towards target > fuel density > slope > moisture. Distance adds almost nothing.
+
+![Adaption chart: importance of each input](screenshots/adaption_importance.png)
+*Score lost when one input is shuffled. The ranges of wind and fuel overlap, so the first two places are close.*
+
+**The outcome is never certain.** Cells that ignited got higher predicted chances, but Adaption notes that the two
+groups "overlap substantially".
+
+![Adaption chart: predicted chances of cells that ignited and cells that did not](screenshots/adaption_predicted.png)
+*Many cells that ignited had been given a low chance, and some with a high chance did not ignite.*
 
 ## 3. What it means for our system
 
@@ -57,13 +69,13 @@ model has not seen.
 | 5 | distance (about 0) | distance (0.004 ± 0.001) |
 
 **Places 3 to 5 agree. The top two are swapped**, but for us they are almost tied: fuel came first in only 3 of
-5 folds. Both analyses say that wind and fuel matter most and that distance hardly matters.
+5 folds. In Adaption's chart the two overlap as well. Both analyses say that wind and fuel matter most and that distance hardly matters.
 
 Our logistic regression and random forest give the same order as our XGBoost. The simulator uses the logistic
 regression, because it had the most truthful probabilities (lowest Brier score).
 
 ### It supports using many simulations instead of one prediction
-The predicted chances of cells that ignited and cells that did not overlap. Even the best-placed group of cells
+Adaption's last chart shows that the predicted chances of ignited and not ignited cells overlap. Even the best-placed group of cells
 ignites only about 6 times out of 10, so nobody can say for sure which cell burns next. Our own model shows the
 same: its AUC is 0.83, and with a 50% cut-off it catches only 36% of the ignitions.
 

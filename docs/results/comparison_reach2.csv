@@ -1,0 +1,11 @@
+wind,metric,baseline_mean,baseline_std,optimised_mean,optimised_std,improvement_pct
+A: official weather,Burned area (ha),542.1,618.0,1182.4,445.1,-118.1
+A: official weather,Containment time (min)*,384.5,223.1,600.0,0.0,-56.0
+A: official weather,Cells treated,202.0,115.2,384.6,51.7,-90.4
+A: official weather,Distance walked (km),38.5,11.3,49.1,4.7,-27.5
+A: official weather,Safety blocks**,17.2,25.7,0.0,0.0,by design
+B: official + shift to north at step 20,Burned area (ha),489.3,567.6,1150.7,614.4,-135.2
+B: official + shift to north at step 20,Containment time (min)*,364.0,220.0,570.5,75.0,-56.7
+B: official + shift to north at step 20,Cells treated,203.2,125.0,362.0,88.0,-78.1
+B: official + shift to north at step 20,Distance walked (km),36.7,10.5,45.6,9.4,-24.2
+B: official + shift to north at step 20,Safety blocks**,14.8,15.7,0.0,0.0,by design

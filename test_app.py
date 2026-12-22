@@ -16,49 +16,76 @@ socket.socket.connect = local_only
 from streamlit.testing.v1 import AppTest
 
 app = AppTest.from_file("app.py", default_timeout=90).run()
+state = app.session_state
 
 
 def check(what):
     assert not app.exception, f"{what}: {app.exception[0].value}"
-    print(f"{what} ✔")
+    print(f"{what} ✔", flush=True)
 
 
-def radio(label, nr=0):
-    return [r for r in app.radio if r.label == label][nr]
+def page():
+    return " ".join(m.value for m in app.markdown)
 
 
-def clock():
-    return next(m.value for m in app.metric if m.label == "Clock")
+def open_tab(name):
+    state["tab"] = name
+    app.run()
+    check(f"tab {name}")
 
 
-check("all five tabs load")
+check("Mission Control loads")
 app.button(key="one_step").click().run()
-assert clock() == "T + 10 min"
-check("Step")
+assert state.step == 1 and "T+10 min" in page()
 app.button(key="play").click().run()
+state["last_tick"] = 0.0                              # pretend the timer has passed
 app.run()
-assert app.session_state.playing and app.session_state.step > 1
+assert state.playing and state.step == 2
 app.button(key="play").click().run()
-assert not app.session_state.playing
-check("Play and Pause")
+assert not state.playing
+app.button(key="again").click().run()
+assert state.step == 0
+check("Step, Play, Pause, Restart")
 
-for strategy in ("Baseline", "Hybrid"):
-    for wind in ("Official weather", "Shift to north at step 20"):
-        for area in ("3x3 only", "Up to full capacity"):
-            radio("Strategy").set_value(strategy)
-            radio("Wind").set_value(wind)
-            radio("Cells a unit may treat").set_value(area).run()
-            assert clock() == "T + 0 min"                     # a new choice starts again
-            app.slider(key="step").set_value(app.slider(key="step").max).run()
-            check(f"{strategy}, {wind}, {area}: to the end ({clock()})")
+app.select_slider(key="speed").set_value("8x").run()
+app.slider(key="step").set_value(58).run()
+app.button(key="play").click().run()
+state["last_tick"] = 0.0
+app.run()
+assert state.step == 60 and not state.playing         # stops by itself at the end
+check("Speed 8x stops at the end")
 
-app.selectbox[0].set_value("Other seed").run()
-app.number_input[0].set_value(777).run()
-check("a seed that is not saved")
+endings = set()
+for seed in (200, 201, 202):
+    for strategy in ("Baseline", "Hybrid"):
+        for shifted in (False, True):
+            app.selectbox(key="seed").set_value(seed).run()
+            app.selectbox(key="strategy").set_value(strategy).run()
+            app.toggle(key="shifted").set_value(shifted).run()
+            app.slider(key="step").set_value(60).run()
+            assert ("wind shifts" in page()) == shifted, "the wind shift must be in the decision log"
+            endings.add(page().split("<strong>")[1].split("<")[0])
+            check(f"fire {seed}, {strategy}, wind shift {shifted}: {page().split('<strong>')[1].split('<')[0]}")
+assert len(endings) == 12                             # twelve really different replays
 
-for fire in ("CAL01", "BLIND01", "BLIND02"):
+for tab in ("Strategy Race", "3D Terrain"):
+    open_tab(tab)
+    assert state.seed == 202 and state.shifted and state.step == 60       # choices survive the tab change
+    for shifted in (False, True):
+        app.toggle(key="shifted").set_value(shifted).run()
+        for step in (0, 20, 60):
+            app.slider(key="step").set_value(step).run()
+        check(f"{tab}, wind shift {shifted}")
+
+open_tab("Blackout")
+for scenario in ("CAL01", "BLIND01", "BLIND02"):
     for step in (18, 30, 42, 54, 66):
-        radio("Fire").set_value(fire)
-        radio("Checkpoint (step)").set_value(step).run()
-    check(f"Blackout {fire}, all 5 checkpoints")
+        state["scenario"], state["checkpoint"] = scenario, step
+        app.run()
+        check(f"Blackout {scenario} step {step}")
+        assert ("only the organisers know" in " ".join(i.value for i in app.info)) == (scenario != "CAL01")
+
+open_tab("Data & Model")
+open_tab("Mission Control")
+assert state.seed == 202
 print("App test passed, without internet ✔")

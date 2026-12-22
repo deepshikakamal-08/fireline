@@ -117,6 +117,48 @@ def danger_mask(state):
     return danger
 
 
+# ---------------------------------------------------------------- decision log
+def note(state, unit, kind, text):
+    """Write one line into the decision log, if someone asked for one. Never changes the simulation."""
+    if state.get("log") is not None:
+        state["log"].append({"t": state["t"], "unit": unit["id"] if unit else "HQ", "kind": kind, "text": text})
+
+
+def cell_name(rc):
+    """(row, col) -> the official cell id, e.g. C2015."""
+    return f"C{(N - 1 - rc[0]) * N + rc[1]}"
+
+
+def side_of_fire(view, rc):
+    """Where a cell lies seen from the middle of the flames: head = downwind."""
+    burning = np.argwhere(view["fire"] == BURNING)
+    dr, dc = np.array(rc) - burning.mean(axis=0)
+    downwind = math.cos(math.atan2(dc, -dr) - math.radians(view["wind"]["dir_deg"]))
+    return "head of fire" if downwind >= 0.7 else "rear of fire" if downwind <= -0.3 else "flank of fire"
+
+
+def note_order(unit, state, goal, goal_radius, danger, walks):
+    """Log a new order with its reason, the walking time and whether the planned route is safe."""
+    view, here = state.get("view", state), (unit["y"], unit["x"])
+    if unit.get("firebreak"):
+        chance = view["plan"]["arrival"][goal]
+        order = f"firebreak at {cell_name(goal)} · {side_of_fire(view, goal)} · {chance:.0%} chance of fire within 60 min"
+    elif unit.get("hybrid"):
+        order = f"direct attack at {cell_name(goal)} · fire still small"
+    else:
+        order = f"attack at {cell_name(goal)} · nearest flames"
+    if max(abs(goal[0] - here[0]), abs(goal[1] - here[1])) <= goal_radius:
+        route = "already in position"
+    elif not unit["path"]:
+        route = "no route, waits"
+    else:
+        cells = [here, *unit["path"]]
+        eta = sum(walks[a, b][0] for a, b in zip(cells, cells[1:])) * FLAT_M_MIN / unit["speed_m_min"]
+        safe = not any(danger[rc] for rc in unit["path"])
+        route = f"ETA {eta:.0f} min · " + ("safe route" if safe else "route crosses danger zone")
+    note(state, unit, "order", f"{order} · {route}")
+
+
 # ---------------------------------------------------------------- units
 def generic_units(n=4, base=DEFAULT_BASE):
     """Fallback when there is no official resources.csv."""
@@ -150,6 +192,9 @@ def suppress(unit, state):
     cells.sort(key=lambda rc: (max(abs(rc[0] - y), abs(rc[1] - x)) == 2,
                                0 if fire[rc] == BURNING else 1 if at_risk[rc] else 2))
     cells = cells[:unit["water"]]
+    flames = sum(fire[rc] == BURNING for rc in cells)
+    note(state, unit, "treat", f"treats {len(cells)} cell{'s' * (len(cells) != 1)} at {cell_name((y, x))} · {flames} burning put out, "
+                               f"{len(cells) - flames} protected · rests {unit['cooldown_steps'] * STEP_MIN} min")
     for rc in cells:
         fire[rc] = SUPPRESSED
         state["burn_left"][rc] = 0
@@ -175,6 +220,8 @@ def move_unit(unit, state, goal, goal_radius, danger, walks):
     if not unit["path"] or unit["target"] != goal:
         unit["path"] = astar(here, goal, goal_radius, walks, impassable) or []
         unit["target"] = goal
+    if unit.pop("new_order", False):
+        note_order(unit, state, goal, goal_radius, danger, walks)
     # minutes left over from last step count too, else a slow unit could never cross a steep cell
     budget, rerouted = STEP_MIN + unit["carry"], False
     unit["carry"] = 0.0
@@ -190,6 +237,8 @@ def move_unit(unit, state, goal, goal_radius, danger, walks):
             continue
         if danger[nxt]:                         # SAFETY RULE
             totals["safety_blocks"] += 1
+            if not rerouted:
+                note(state, unit, "safety", f"stopped before danger zone at {cell_name(nxt)} · looks for a way around")
             if rerouted:
                 break
             rerouted = True                     # try once to go around the danger zone
@@ -386,7 +435,13 @@ def hybrid_target(state, unit):
     """Small fire: attack the burning cells directly. Big fire: cut firebreaks ahead of it."""
     limit, style = state["hybrid"]
     unit["hybrid"] = True
-    if np.sum(state["fire"] == BURNING) > limit:
+    burning = int(np.sum(state["fire"] == BURNING))
+    mode = "firebreaks" if burning > limit else "direct attack"
+    if state.get("mode") != mode:
+        state["mode"] = mode
+        note(state, None, "hq", f"{burning} cell{'s' * (burning != 1)} burning ({'more than' if burning > limit else 'at most'} {limit}) "
+                                f"· strategy: {mode}")
+    if burning > limit:
         return optimised_target(state, unit)            # also sets unit["firebreak"] = True
     unit["firebreak"] = False
     if style == "spread":
@@ -442,10 +497,12 @@ def units_step(state, strategy):
             u["status"] = "idle"
             target = strategy(view, u)
             if target is None:
+                if u["target"] is not None:
+                    note(state, u, "order", "no useful target · holds position")
                 u["target"] = None
                 continue
             if target != u["target"]:
-                u["target"], u["path"] = target, []
+                u["target"], u["path"], u["new_order"] = target, [], True
         u["status"] = "moving"
         # baseline walks up NEXT to the fire; a firebreak unit walks ONTO its target cell
         move_unit(u, state, u["target"], 0 if u.get("firebreak") else 1, danger, walks)
@@ -462,7 +519,7 @@ def update_metrics(state):
 # ---------------------------------------------------------------- full run
 def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
                  max_steps=60, source="auto", refill_at_base=False,
-                 spread_mode="formula", burn_steps=None, reach=1, hybrid=None, observer=None):
+                 spread_mode="formula", burn_steps=None, reach=1, hybrid=None, observer=None, log=None):
     """Run fire + units. n_units: None = all official units (or 4 generic ones).
     wind_schedule: {step: {"dir_deg", "speed_kmh"}}, applied from that step. Steps before the first
     entry follow the official hourly weather (15 km/h east on synthetic terrain).
@@ -470,6 +527,7 @@ def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
     cooldown; True = capacity is a tank, refilled at the start cell. See docs/assumptions.md.
     spread_mode, burn_steps: see sim/engine.py. reach: see suppress().
     hybrid: (size limit, "nearest" or "spread") to override HYBRID_RULE.
+    log: an empty list to be filled with every decision (see note()).
     observer: gives the units a fire map from sensors instead of the truth (blackout/contain.py).
     Returns {"metrics": final metrics, "history": one entry per step, "state": final state}."""
     wind_schedule = wind_schedule or {}
@@ -483,6 +541,7 @@ def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
     state["units"] = make_units(specs)
     state["refill_at_base"], state["reach"] = refill_at_base, reach
     state["hybrid"] = hybrid or HYBRID_RULE[reach]
+    state["log"] = log
     state["totals"] = {"water_used": 0, "distance_m": 0.0, "containment_step": None,
                        "safety_blocks": 0}
     update_metrics(state)

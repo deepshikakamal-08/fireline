@@ -3,8 +3,11 @@
 gatherUsageStats = false
 
 [theme]
-base = "light"
-primaryColor = "#c2410c"
+base = "dark"
+primaryColor = "#FF6B35"
+backgroundColor = "#0b0f14"
+secondaryBackgroundColor = "#12171e"
+textColor = "#e8edf2"
 
 [client]
 toolbarMode = "minimal"

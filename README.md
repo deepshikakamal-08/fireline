@@ -4,13 +4,23 @@ Forest fire simulation and response planning for the Nilgiris. Team Zero Downtim
 
 ## Run the app
 
-Put the official data into `data/official/` first. From this folder:
+Put the official data into `data/official/` first. Needs Streamlit and Plotly (`..\venv\Scripts\python.exe -m pip install plotly`). From this folder:
 
 ```powershell
 ..\venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-It works offline. `demo/` holds five saved fires, so the demo starts at once (rebuild: `python -m demo.replay`).
+**FIRELINE – Mission Control** works offline. All fires were recorded before (`data/replays/`), so playback never waits.
+Rebuild them after changing the simulator: `python scripts/precompute_replays.py` (about a minute).
+
+| Tab | What it shows |
+|---|---|
+| Mission Control | One fire step by step: map, units, 30/60-minute forecast, decision log |
+| Strategy Race | Baseline and hybrid on the same fire, side by side, and the 40-fire result |
+| 3D Terrain | The fire on the real hills |
+| Blackout | Raw sensors, our reconstruction, the truth |
+| Data & Model | Data cleaning, model scores, Adaption check |
+
 Test: `python test_app.py` clicks through every tab with the internet blocked.
 
 ## Adaption

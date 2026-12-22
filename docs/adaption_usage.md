@@ -81,7 +81,7 @@ same: its AUC is 0.83, and with a 50% cut-off it catches only 36% of the ignitio
 
 That is why a single yes/no prediction is not enough, and why we use:
 - **Monte Carlo:** the planner runs the fire forward 10 times and works with the chance that each cell burns.
-- **Particle filter:** in the Blackout mission we keep 100 possible fires and trust those that match the sensors.
+- **Particle filter:** in the Blackout mission we keep 200 possible fires and trust those that match the sensors.
 
 ## What Adaption did not do
 - We built the engine, the ML model, the Monte Carlo planner and the particle filter first (21 December), and

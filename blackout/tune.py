@@ -11,7 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pandas as pd
 
-from blackout.filter import ParticleFilter, hazards, predict
+from blackout.filter import FIRST_SETTINGS, ParticleFilter, hazards, predict
 from blackout.packets import BURNING, BURNT, UNTOUCHED, labelled, sensor_model, thermal, weather, wind_maps
 
 # A first, wider round (tile 8/16, radius 4/8, trust 0.5/1) favoured radius 4 and trust 0.5, so look lower
@@ -52,7 +52,8 @@ def run(number):
         real = {"burning_now": (lit <= c) & (c < out), "affected_now": lit <= c,
                 "new_affected_3": (lit > c) & (lit <= c + 3), "new_affected_6": (lit > c) & (lit <= c + 6)}
         for i, cfg in enumerate([None] + CONFIGS):
-            p = predict(scenario, c, model, use_sensors=cfg is not None, packets=packets, **(cfg or {}))
+            p = predict(scenario, c, model, use_sensors=cfg is not None, packets=packets,
+                        **{**FIRST_SETTINGS, **(cfg or {})})
             rows.append([i] + [((p[k] - real[k]) ** 2).mean() for k in real])
     return rows
 

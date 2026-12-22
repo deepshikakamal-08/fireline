@@ -106,10 +106,11 @@ def truth():
 @lru_cache(maxsize=8)
 def labelled(skip=None):
     """CAL01 readings measured exactly at a checkpoint, with the true state of their cell.
-    skip: leave this checkpoint out (used when that checkpoint is being scored)."""
+    skip: leave this checkpoint (or these) out, used when that checkpoint is being scored."""
+    skip = skip if isinstance(skip, tuple) else (skip,)
     parts = []
     for c, maps in truth().items():
-        if c != skip:
+        if c not in skip:
             d = thermal("CAL01")
             d = d[d.event_step == c]
             state = maps["affected_now"] + maps["burning_now"]          # 0 untouched, 1 burnt, 2 burning
@@ -117,12 +118,16 @@ def labelled(skip=None):
     return pd.concat(parts)
 
 
-def sensor_model(skip=None):
+def sensor_model(skip=None, smooth=False):
     """log P(heat bin | true state) per sensor: array [source, bin, state].
-    Few burning readings per sensor, so each sensor is pulled towards the average of all four."""
+    Few burning readings per sensor, so each sensor is pulled towards the average of all four.
+    smooth: share counts with the neighbouring heat bins, so rare levels are not judged by luck."""
     d = labelled(skip)
     counts = np.zeros((len(SOURCES), N_BINS, 3))
     np.add.at(counts, (d.source, heat_bin(d.heat), d.state), 1)
+    if smooth:
+        wide = np.pad(counts, ((0, 0), (1, 1), (0, 0)), mode="edge")
+        counts = 0.25 * wide[:, :-2] + 0.5 * wide[:, 1:-1] + 0.25 * wide[:, 2:]
     pooled = counts.sum(axis=0) + 0.5
     pooled /= pooled.sum(axis=0)
     table = counts + 20 * pooled

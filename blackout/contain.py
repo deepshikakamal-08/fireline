@@ -14,7 +14,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pandas as pd
 
-from blackout.filter import SETTINGS, ParticleFilter, hazards
+from blackout.filter import FIRST_SETTINGS, ParticleFilter, hazards
 from blackout.packets import HOT, readings_at, sensor_model, thermal
 from blackout.tune import fake_heat
 from experiments.compare import MAX_STEPS, MIN_FIRE, WINDS, fire_alone, wind_schedule
@@ -47,7 +47,7 @@ class Observer:
         self.latest = np.zeros((N, N))
         self.latest_t = np.full((N, N), -1)
         self.seen, self.seen_t = np.zeros((N, N), dtype=np.int8), np.full((N, N), -99)
-        self.pf = ParticleFilter(seed=seed, model=sensor_model(), **SETTINGS) if use_filter else None
+        self.pf = ParticleFilter(seed=seed, model=sensor_model(), **FIRST_SETTINGS) if use_filter else None
 
     def measure(self, state):
         """Sensors look at the true fire now. Their packets arrive later."""

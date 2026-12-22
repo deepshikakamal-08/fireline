@@ -2,7 +2,7 @@
 
 Seeds 200+ (the hybrid was tuned on seeds 1000+), ML fire engine, both treatment-area rules,
 both wind cases. All strategies face exactly the same fires. Run from the repo root:
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe experiments\\test_hybrid.py
+    venv\\Scripts\\python.exe experiments\\test_hybrid.py
 Outputs: outputs/hybrid_results.md, hybrid_runs.csv, hybrid_results.png
 """
 import os, sys, csv, time

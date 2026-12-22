@@ -1,15 +1,35 @@
 # Key results
 
-Copies of the most important files from `outputs/` (that folder is not on GitHub).
+Copies of the result files from `outputs/` (new runs are written there; that folder is not on GitHub).
+
+## Hybrid strategy
 
 | File | What it shows |
 |---|---|
-| [hybrid_results.md](hybrid_results.md) | **Main result:** baseline vs optimised vs hybrid on 40 new fires |
-| [blackout_results.md](blackout_results.md) | Blackout: scores on CAL01 |
-| [blackout_predictions.csv](blackout_predictions.csv) | Blackout: predictions for BLIND01 and BLIND02 |
+| [hybrid_results.md](hybrid_results.md), [picture](hybrid_results.png) | **Main result:** baseline, firebreaks only and hybrid on 40 test fires |
+| [hybrid_runs.csv](hybrid_runs.csv) | Every single run behind it |
+| [hybrid_tuning.md](hybrid_tuning.md) | How the limit of 15 burning cells was chosen, on other fires |
+
+## Blackout
+
+| File | What it shows |
+|---|---|
+| [blackout_predictions.csv](blackout_predictions.csv) | **Our predictions** for BLIND01 and BLIND02 |
+| [blackout_results.md](blackout_results.md) | Scores on CAL01, before and after the filter improvement |
+| [blackout_improve.md](blackout_improve.md) | The held-out test behind the improvement |
+| [blackout_tuning.md](blackout_tuning.md) | First filter settings, chosen on made-up fires |
+| [blackout_containment.md](blackout_containment.md) | Fighting the fire without seeing it (earlier filter settings) |
+| [blackout_data_report.md](blackout_data_report.md) | Packet cleaning and sensor reliability |
+
+## Data, model and engine
+
+| File | What it shows |
+|---|---|
+| [data_quality_report.md](data_quality_report.md) | What we fixed in the official data |
 | [ml_results.md](ml_results.md) | Scores of the fire spread models |
 | [importance_comparison.md](importance_comparison.md) | Which inputs matter most, compared with Adaption |
-| [data_quality_report.md](data_quality_report.md) | What we fixed in the official data |
+| [engine_vs_official.md](engine_vs_official.md), [picture](engine_vs_official.png) | Our engine against the official fire CAL01 |
+| [blind_check.md](blind_check.md) | Our engine against the sensors of the blind fires |
 
 ## Baseline vs optimised (before the hybrid)
 

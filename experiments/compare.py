@@ -1,10 +1,10 @@
 """Compare BASELINE vs OPTIMISED on the official terrain, weather and 6 units.
 
 Same 20 fires for both strategies, two wind cases. Run from the repo root:
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe experiments\\compare.py
+    venv\\Scripts\\python.exe experiments\\compare.py
 The fire spreads with the trained ML model. Units are ready again after their cooldown.
 Options (the output files get the same ending):
-    --refill    units walk back to their start cell to refill (see docs/assumptions.md)
+    --refill    units walk back to their start cell to refill (see docs/assumptions_and_limitations.md)
     --reach2    units may also treat the ring outside their 3x3 area, up to their capacity
     --formula   the fire spreads with the hand formula instead of the ML model
 

@@ -43,9 +43,10 @@ for scenario, cutoff in (("CAL01", 30), ("BLIND01", 42), ("BLIND02", 18)):
     assert (p["burning_now"] <= p["affected_now"] + 1e-12).all() and (p["new_affected_3"] <= p["new_affected_6"] + 1e-12).all()
     print(f"{scenario} step {cutoff}: scrambling all future packets changes nothing ✔")
 
-path = "outputs/blackout_predictions.csv"
-if os.path.exists(path):
+for path in ("docs/results/blackout_predictions.csv", "outputs/blackout_predictions.csv"):
+    if not os.path.exists(path):
+        continue
     out = pd.read_csv(path)
     assert len(out) == 2 * 5 * 4096 and not out.isna().any().any()
     assert not out.duplicated(["scenario_id", "cutoff_step", "cell_id"]).any()
-    print("predictions file: 40,960 rows, no gaps, no duplicates ✔")
+    print(f"{path}: 40,960 rows, no gaps, no duplicates ✔")

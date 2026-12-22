@@ -1,5 +1,5 @@
 """FIRELINE - Mission Control. Works offline. Run from the repo root (fireline folder):
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe -m streamlit run app.py
+    venv\\Scripts\\python.exe -m streamlit run app.py
 
 Everything slow was recorded before (scripts/precompute_replays.py -> data/replays/). The app only loads and draws.
 """

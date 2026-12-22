@@ -3,7 +3,7 @@
 There is NO answer key for these fires, only noisy heat sensors. So we ask: do the sensors see heat
 where and when the engine says it burns? CAL01 is the reference, because there we can also check
 the sensors against the truth. Nothing is tuned here. Same map and start cell as CAL01, other wind.
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe experiments\\validate_blind.py
+    venv\\Scripts\\python.exe experiments\\validate_blind.py
 Output: outputs/blind_check.md
 """
 import os, sys, time

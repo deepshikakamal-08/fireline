@@ -223,7 +223,8 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Fireline generated pictures
-outputs/
+outputs/*
+!outputs/.gitkeep
 # Organisers' data: unzip it here yourself
 data/official/
 data/clean/

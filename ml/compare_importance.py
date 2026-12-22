@@ -1,7 +1,7 @@
 """Which inputs matter most? Same test for our three models, to compare with Adaption's ranking.
 Shuffle one input on fires the model has not seen, and measure how much AUC is lost.
 Run from the repo root:
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe ml\\compare_importance.py
+    venv\\Scripts\\python.exe ml\\compare_importance.py
 Output: outputs/importance_comparison.md
 """
 import os, sys

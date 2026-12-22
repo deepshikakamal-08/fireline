@@ -1,7 +1,7 @@
 """Record everything slow, so the app only has to load and draw it.
 
 Run from the repo root (about a minute):
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe scripts\\precompute_replays.py
+    venv\\Scripts\\python.exe scripts\\precompute_replays.py
 Outputs in data/replays/:
     baseline_A_200.npz ...  12 full simulations: 2 strategies x 2 winds (A official, B shift) x 3 fires
     blackout.npz            the particle filter's maps for all three Blackout fires

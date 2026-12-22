@@ -4,7 +4,7 @@ Training fires: seeds 1000+. They are never used in experiments/test_hybrid.py (
 is not used at all. Rule fixed beforehand: per treatment area, take the setting with the lowest
 average burned area over both wind cases. Copy the winner into HYBRID_RULE in sim/agents.py.
 Run from the repo root:
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe experiments\\tune_hybrid.py
+    venv\\Scripts\\python.exe experiments\\tune_hybrid.py
 Output: outputs/hybrid_tuning.md
 """
 import os, sys, time

@@ -1,7 +1,7 @@
 """Clean the official Blackout datasets and hand them to the simulator.
 
 Run from the repo root to rebuild the report and the cleaned training table:
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe -m data.load_data
+    venv\\Scripts\\python.exe -m data.load_data
 
 Grid: cell_id "C2867" is a running number = row * 64 + column (NOT CXXYY).
 y_m points NORTH, but row 0 of our grid is the north edge, so rows are flipped.

@@ -1,5 +1,5 @@
 """Can the filter be improved? Leave-one-checkpoint-out on CAL01. Run from the repo root:
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe -m blackout.improve
+    venv\\Scripts\\python.exe -m blackout.improve
 
 For each held-out checkpoint the best candidate is chosen on the OTHER four, then scored on the held-out one.
 Strict: while choosing, the sensor model never sees the answers of the held-out checkpoint either.

@@ -1,10 +1,11 @@
 """Blackout: score the filter on CAL01, then predict BLIND01 and BLIND02. Run from the repo root:
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe -m blackout.run
-Run blackout.improve first (its held-out table is copied into the results).
+    venv\\Scripts\\python.exe -m blackout.run
+The held-out table comes from blackout.improve (outputs/), or from docs/results/ if that was not run.
 Outputs: outputs/blackout_data_report.md, blackout_results.md, blackout_predictions.csv
 """
 import time
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -103,19 +104,26 @@ def before_after(results):
              f"Same {SEEDS} random seeds for both. 'All maps' = average of the four questions.", "",
              "| Checkpoint | Burning: Brier before | after | Burning: AUC before | after | All maps: Brier before | after | "
              "All maps: AUC before | after | Burning cells expected before | after | true |", "|" + "---|" * 12]
-    total = []
+    held_out = Path("outputs/blackout_improve.md")
+    held_out = held_out if held_out.exists() else Path("docs/results/blackout_improve.md")
+    total, per_question = [], []
     for c in CHECKPOINTS:
         (old, n_old), (new, n_new) = table("before", c), table("filter", c)
+        per_question.append([old[:, :2], new[:, :2]])                       # Brier and AUC
         row = [old[0, 0], new[0, 0], old[0, 1], new[0, 1], old[:, 0].mean(), new[:, 0].mean(), old[:, 1].mean(),
                new[:, 1].mean()]
         total.append(row)
         lines.append(f"| {c} | " + " | ".join(f"{v:.4f}" for v in row)
                      + f" | {n_old:.0f} | {n_new:.0f} | {truth()[c]['burning_now'].sum()} |")
     lines += ["| **mean** | " + " | ".join(f"**{v:.4f}**" for v in np.mean(total, axis=0)) + " | | | |", "",
+              "Average of the 5 checkpoints for each question:", "",
+              "| Question | Brier before | after | AUC before | after |", "|---|---|---|---|---|",
+              *(f"| {t} | {b[0]:.3f} | {a[0]:.3f} | {b[1]:.3f} | {a[1]:.3f} |"
+                for t, b, a in zip(TARGETS, *np.mean(per_question, axis=0))), "",
               "### Held-out test (leave one checkpoint out)", "",
               "For each checkpoint the best of 56 candidates was chosen on the other four and scored on this one. The sensor "
               "levels were learned without the held-out answers too. 3 random seeds, average of all four questions.", "",
-              *open("outputs/blackout_improve.md", encoding="utf-8").read().splitlines(), "",
+              *held_out.read_text(encoding="utf-8").splitlines(), "",
               "**The count of burning cells is NOT fixed.** The maps are better, but the total is not: at step 66 it even dropped a little further below the truth (table above). What we tried:",
               "", "| Idea | Result |", "|---|---|",
               "| More particles (200) | Kept: chosen in all 5 held-out rounds |",

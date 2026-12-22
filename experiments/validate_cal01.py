@@ -3,7 +3,7 @@
 Both start at C2015 with CAL01's own measured wind and no units, 40 random runs each.
 Each is tried with two burn times per cell: ours (1-2 steps) and the one seen in CAL01 (4-5).
 Run from the repo root:
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe experiments\\validate_cal01.py
+    venv\\Scripts\\python.exe experiments\\validate_cal01.py
 Outputs: outputs/engine_vs_official.md, engine_vs_official.png
 """
 import os, sys, time

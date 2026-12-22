@@ -5,7 +5,7 @@
 
 The sensors are made up: real CAL01 schedule (same cells, times and delays) with real CAL01 noise,
 looking at the simulated fire. Run from the repo root:
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe -m blackout.contain
+    venv\\Scripts\\python.exe -m blackout.contain
 Outputs: outputs/blackout_containment.md, blackout_containment.csv
 """
 import time

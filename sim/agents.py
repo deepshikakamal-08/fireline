@@ -524,7 +524,7 @@ def run_scenario(seed=42, strategy="baseline", n_units=None, wind_schedule=None,
     wind_schedule: {step: {"dir_deg", "speed_kmh"}}, applied from that step. Steps before the first
     entry follow the official hourly weather (15 km/h east on synthetic terrain).
     refill_at_base: False (default) = capacity per deployment, then the unit stays where it is for its
-    cooldown; True = capacity is a tank, refilled at the start cell. See docs/assumptions.md.
+    cooldown; True = capacity is a tank, refilled at the start cell. See docs/assumptions_and_limitations.md.
     spread_mode, burn_steps: see sim/engine.py. reach: see suppress().
     hybrid: (size limit, "nearest" or "spread") to override HYBRID_RULE.
     log: an empty list to be filled with every decision (see note()).

@@ -2,6 +2,11 @@
 [browser]
 gatherUsageStats = false
 
+# Only this computer can open the app, and Streamlit does not look up our internet address
+[server]
+address = "localhost"
+showEmailPrompt = false
+
 [theme]
 base = "dark"
 primaryColor = "#FF6B35"

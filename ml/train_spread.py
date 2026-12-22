@@ -1,6 +1,6 @@
 """Learn the chance that a burning cell lights its neighbour in one step, from the official
 historical transitions. Run from the repo root:
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe ml\\train_spread.py
+    venv\\Scripts\\python.exe ml\\train_spread.py
 
 Outputs: models/spread_model.pkl, outputs/ml_results.md, outputs/ml_features.png
 """

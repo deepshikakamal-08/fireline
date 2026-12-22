@@ -2,7 +2,7 @@
 
 A made-up fire = the ML engine with a random speed error, seen through fake sensors that copy the real
 packet schedule (same cells, times and delays) and the real sensor noise. Run from the repo root:
-    C:\\Users\\deeps\\Desktop\\ootyhacks\\venv\\Scripts\\python.exe -m blackout.tune
+    venv\\Scripts\\python.exe -m blackout.tune
 Output: outputs/blackout_tuning.md
 """
 import time

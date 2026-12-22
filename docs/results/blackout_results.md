@@ -69,6 +69,15 @@ Same 5 random seeds for both. 'All maps' = average of the four questions.
 | 66 | 0.0696 | 0.0683 | 0.8867 | 0.8939 | 0.0620 | 0.0601 | 0.9208 | 0.9261 | 299 | 275 | 398 |
 | **mean** | **0.0449** | **0.0432** | **0.9392** | **0.9464** | **0.0425** | **0.0407** | **0.9486** | **0.9535** | | | |
 
+Average of the 5 checkpoints for each question:
+
+| Question | Brier before | after | AUC before | after |
+|---|---|---|---|---|
+| burning_now | 0.045 | 0.043 | 0.939 | 0.946 |
+| affected_now | 0.042 | 0.038 | 0.983 | 0.986 |
+| new_affected_3 | 0.033 | 0.033 | 0.932 | 0.937 |
+| new_affected_6 | 0.050 | 0.049 | 0.940 | 0.945 |
+
 ### Held-out test (leave one checkpoint out)
 
 For each checkpoint the best of 56 candidates was chosen on the other four and scored on this one. The sensor levels were learned without the held-out answers too. 3 random seeds, average of all four questions.

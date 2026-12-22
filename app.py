@@ -1,73 +1,72 @@
-"""FIRELINE - Mission Control. Works offline. Run from the repo root (fireline folder):
+"""FIRELINE. Works offline. Run from the repo root (fireline folder):
     venv\\Scripts\\python.exe -m streamlit run app.py
 
-Everything slow was recorded before (scripts/precompute_replays.py -> data/replays/). The app only loads and draws.
+Everything slow was recorded before (scripts/precompute_replays.py -> data/replays/). The first three tabs are played by
+the browser itself (ui/player.html), so Python does nothing while a fire is running. All results are read from docs/results/.
 """
-import html as text_html
-import json
-import time
+import base64
+import re
+from html import escape
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from data import load_data
 
-st.set_page_config(page_title="FIRELINE – Mission Control", page_icon="🔥", layout="wide")
+st.set_page_config(page_title="FIRELINE", layout="wide")
 if not load_data.available():
     st.error("The official data is missing. Unzip it into data/official/ and start the app again.")
     st.stop()
 
 from blackout.packets import CHECKPOINTS, arrived, thermal, truth
-from ui import charts
-from ui.charts import ACCENT, BURNING, BURNT, LATER, NEUTRAL, SOON, SUPPRESSED
+from ui import charts, player
+from ui.charts import BASELINE, BURNT, EMPTY, FIRE, FOREST, HEAT, HYBRID, ROCK
 
 ROOT = Path(__file__).resolve().parent
 REPLAYS, RESULTS, SCREENSHOTS = ROOT / "data" / "replays", ROOT / "docs" / "results", ROOT / "docs" / "screenshots"
-SEEDS, LAST = [200, 201, 202], 60
-STATUS = ["idle", "moving", "treating fire", "resting"]             # same order as in precompute_replays.py
-TARGETS = ["burning_now", "affected_now", "new_affected_3", "new_affected_6"]
-UNITS = [u["id"] for u in load_data.load_official()["units"]]
-SPEEDS = {"1x": (1.0, 1), "2x": (0.5, 1), "4x": (0.5, 2), "8x": (0.5, 4)}      # seconds per picture, steps per picture
-NO_BUTTONS = {"displayModeBar": False}
-s = st.session_state
+SEEDS = [200, 201, 202]
+QUESTIONS = {"burning_now": "What burns now?", "affected_now": "What has burned so far?",
+             "new_affected_3": "Where will it burn in 30 min?", "new_affected_6": "Where will it burn in 60 min?"}
 
 
 # ---------------------------------------------------------------- loading (cached)
-@st.cache_resource
-def get_run(strategy, shifted, seed):
-    with np.load(REPLAYS / f"{strategy.lower()}_{'B' if shifted else 'A'}_{seed}.npz") as f:
-        run = dict(f)
-    run["log"] = json.loads(str(run["log"]))
-    return run
+@st.cache_data(show_spinner=False)
+def get_fires():
+    """All 12 recorded fires, packed small for the browser."""
+    return player.pack_all(REPLAYS, SEEDS)
 
 
-@st.cache_resource(max_entries=250)
-def get_map(strategy, shifted, seed, t, forecast, height):
-    return charts.fire_map(get_run(strategy, shifted, seed), t, UNITS, height, forecast, STATUS)
-
-
-@st.cache_resource(max_entries=40)
-def get_3d(strategy, shifted, seed, t, stretch):
-    return charts.terrain_3d(get_run(strategy, shifted, seed)["fire"][t], stretch)
-
-
-@st.cache_data
+@st.cache_data(show_spinner=False)
 def get_blackout(scenario, cutoff):
-    """The filter's four maps, and the latest heat reading per cell that had arrived (empty = none)."""
+    """One moment: the pictures and the counts for the texts under them."""
     with np.load(REPLAYS / "blackout.npz") as f:
-        maps = dict(zip(TARGETS, f[f"{scenario}_{cutoff}"].astype(float)))
+        maps = dict(zip(QUESTIONS, f[f"{scenario}_{cutoff}"].astype(float)))
     d = arrived(thermal(scenario), cutoff).sort_values(["event_step", "available_step"], kind="stable")
     last = d.drop_duplicates("cell_id", keep="last")
     heat = np.full((64, 64), np.nan)
     heat[last.row, last.col] = last.heat
-    return maps, heat, len(d)
+    now, touched = maps["burning_now"], maps["affected_now"]
+    pictures = {"sensors": charts.heat_picture(heat),
+                "estimate": charts.fire_picture(now, np.clip((touched - now) / np.maximum(1 - now, 1e-6), 0, 1))}
+    counts = {"readings": len(d), "now": now.sum(), "touched": touched.sum()}
+    if scenario == "CAL01":                              # only here the true fire is known
+        on, all_ = truth()[cutoff]["burning_now"], truth()[cutoff]["affected_now"]
+        pictures["truth"] = charts.fire_picture(on, all_ - on)
+        counts |= {"true_now": on.sum(), "true_touched": all_.sum()}
+    return pictures, counts
 
 
-@st.cache_data
-def get_tables(path):
-    return charts.md_tables(path)
+@st.cache_data(show_spinner=False)
+def get_tables(name):
+    return charts.md_tables(RESULTS / name)
+
+
+@st.cache_data(show_spinner=False)
+def get_image(path):
+    kind = "jpeg" if path.suffix == ".jpg" else "png"
+    return f"data:image/{kind};base64," + base64.b64encode(path.read_bytes()).decode()
 
 
 def number(cell, part=0):
@@ -79,296 +78,148 @@ def html(text):
     st.markdown(text, unsafe_allow_html=True)
 
 
-def title(text):
-    html(f"<div class='title'>{text}</div>")
+def what(text):
+    html(f"<p class='what'><b>What this shows:</b> {text}</p>")
 
 
-def plot(fig, key):
-    st.plotly_chart(fig, key=key, theme=None, config=NO_BUTTONS)
+def cards(items, columns):
+    """items: [(label, big value, small text)]"""
+    html(f"<div class='cards' style='--n:{columns}'>" + "".join(
+        f"<div class='card'><small>{a}</small><strong>{b}</strong><em>{c}</em></div>" for a, b, c in items) + "</div>")
 
 
-def current(strategy=None):
-    return get_run(strategy or s.strategy, s.shifted, s.seed)
+def play(mode):
+    components.html(player.page(get_fires(), mode), height=640)          # the player sets its own height
 
 
-# ---------------------------------------------------------------- clock and top bar
-def tick():
-    """While playing, the page redraws itself on a timer. Move the clock on, but not on every click."""
-    seconds, steps = SPEEDS[s.speed]
-    if s.playing and time.time() - s.last_tick > 0.7 * seconds:
-        s.step, s.last_tick = min(LAST, s.step + steps), time.time()
-
-
-def kpi_bar():
-    run, t = current(), s.step
-    fire, end = run["fire"][t], int(run["contained_step"])
-    busy, burning = int((run["status"][t] > 0).sum()), int((fire == 1).sum())
-    if 0 < end <= t:
-        state, note = f"✔ {end * 10} min", "contained"
-    elif t == LAST:
-        state, note = "✖ None", "not contained in 10 h"
-    else:
-        state, note = "▲ Active", f"{burning} cell{'s' * (burning != 1)} burning"
-    km, treated = run["distance_km"][t], int(run["deployments"][t])
-    per_treatment = f"{km / treated:.1f} km per deployment" if treated else "no deployment yet"
-    items = [("Burned area", f"{run['burned'][t]:,} ha", s.strategy), ("Active units", f"{busy} / {len(UNITS)}", ""),
-             ("Cells suppressed", int((fire == 3).sum()), ""), ("Distance walked", f"{km:.1f} km", per_treatment),
-             ("Clock", f"T+{t * 10} min", ""), ("Containment time", state, note)]
-    html("<div class='kpis'>" + "".join(
-        f"<div class='kpi{' main' if i == 0 else ''}'><small>{a}</small><strong>{b}</strong><em>{c}</em></div>"
-        for i, (a, b, c) in enumerate(items)) + "</div>")
-
-
-def restart():
-    s.step, s.playing = 0, False
-
-
-def play():
-    s.step = 0 if s.step == LAST and not s.playing else s.step
-    s.playing, s.last_tick = not s.playing, time.time()
-
-
-def controls(pick_strategy=True):
-    c = st.columns([1.1, 1.5, 1.3, 1, 0.8, 0.9, 1.5, 3], vertical_alignment="bottom")
-    c[0].selectbox("Fire (seed)", SEEDS, key="seed", on_change=restart)
-    if pick_strategy:
-        c[1].selectbox("Strategy", ["Hybrid", "Baseline"], key="strategy")
-    c[2].toggle("Wind shift", key="shifted", on_change=restart, help="Official weather, but from T+200 min on the "
-                "wind blows to the north.")
-    c[3].button("⏸ Pause" if s.playing else "▶ Play", key="play", type="primary", width="stretch", on_click=play)
-    c[4].button("Step", key="one_step", width="stretch", disabled=s.playing or s.step == LAST,
-                on_click=lambda: s.update(step=min(LAST, s.step + 1)))
-    c[5].button("Restart", key="again", width="stretch", on_click=restart)
-    c[6].select_slider("Speed", list(SPEEDS), key="speed")
-    c[7].slider("Time step (10 min each)", 0, LAST, key="step")
-
-
-# ---------------------------------------------------------------- tab 1
+# ---------------------------------------------------------------- tab 1 and 3: only the player
 def mission_control():
-    controls()
-    run, t = current(), s.step
-    left, right = st.columns([1.75, 1])
-    with left:
-        title("Situation map")
-        plot(get_map(s.strategy, s.shifted, s.seed, t, True, 620), "mission_map")
-        html(charts.legend((BURNING, "burning"), (BURNT, "burnt"), (SUPPRESSED, "suppressed"), ("#4f6a4a", "forest, grass"),
-                           ("#7d838a", "rock"), (SOON, "may burn within 30 min (line)"),
-                           (LATER, "within 60 min (dotted)")))
-        html(charts.legend(*[(charts.RING[k], f"unit {k}") for k in ("moving", "treating fire", "resting", "idle")])
-             .replace("<div class='legend'>", "<div class='legend'>Frame colour: &nbsp;"))
-    with right:
-        title("Decision log")
-        lines = "".join(
-            f"<div class='{e['kind']}{' now' if e['t'] == t else ''}'><b>T+{e['t'] * 10} min · {e['unit']}</b> → "
-            f"{text_html.escape(e['text'])}</div>" for e in reversed([e for e in run["log"] if e["t"] <= t]))
-        html(f"<div class='log'>{lines}</div>")
-        html(f"<div class='legend' style='margin-top:8px'>Wind now: {run['wind_speed'][t]:.0f} km/h towards the "
-             f"{charts.compass(run['wind_dir'][t])}</div>")
-    st.caption("Recorded from our real simulator: ML fire engine, official terrain, weather and 6 official units; a unit "
-               "treats its 3x3 area. Lines on the map = 20%, 50% and 80% chance (200 simulated futures). "
-               "1 cell = 100 m x 100 m = 1 ha. North is up.")
+    play("mission")
+
+
+def terrain():
+    play("hills")
 
 
 # ---------------------------------------------------------------- tab 2
 def strategy_race():
-    controls(pick_strategy=False)
-    t, runs = s.step, {"Baseline": (current("Baseline"), NEUTRAL), "Hybrid": (current("Hybrid"), ACCENT)}
-    c1, c2, c3 = st.columns([1, 1, 0.55])
-    for col, (name, (run, colour)) in zip((c1, c2), runs.items()):
-        with col:
-            end = int(run["contained_step"])
-            title(f"{name} · {run['burned'][t]:,} ha" + (f" · contained at T+{end * 10} min" if 0 < end <= t else "")
-                  + f" · {run['distance_km'][t]:.0f} km walked")
-            plot(get_map(name, s.shifted, s.seed, t, False, 430), f"race_{name}")
-    base, ours = (r["burned"] for r, _ in runs.values())
-    with c3:
-        def compare(when, now):
-            less = 1 - ours[now] / base[now]
-            title(when)
-            html(f"<div class='big'>{abs(less):.0%} {'less' if less >= 0 else 'more'}</div>"
-                 f"<div class='legend'>burned by the hybrid<br>{ours[now]:,} ha instead of {base[now]:,} ha</div><br>")
-        compare(f"At T+{t * 10} min", t)
-        compare("Final, after 10 hours", LAST)
-        html(charts.legend((BURNING, "burning"), (BURNT, "burnt"), (SUPPRESSED, "suppressed")))
-    title("Burned area over time")
-    plot(charts.race_lines(runs, t, s.shifted), "race_lines")
+    play("race")
+    table, less, both = get_tables("full_metrics.md")[:3]
+    case = [{"3x3 only": "3x3 cells per job", "up to full capacity": "Full capacity per job"}[a] + ", "
+            + {"A": "official wind", "B": "wind shift"}[w] for a, w in zip(less["Area rule"], less.Wind)]
+    html("<h2>Not just this fire: 40 test fires</h2>")
+    cards([(c, f"{r['Mean']} less", f"burned on average. Worst fires: {r['Worst 10%']} less.<br>Better in {r['Hybrid better']} "
+            f"fires, worse in {r['Baseline better']}, same in {r['Same']}.") for c, (_, r) in zip(case, less.iterrows())], 4)
 
-    st.subheader("Not just this fire: 40 test fires")
-    table = get_tables(RESULTS / "hybrid_results.md")[0]
-    table = table[table.Strategy.isin(["baseline", "hybrid"])]
-    cases = (table["Area rule"].map({"3x3 only": "3x3 area", "up to full capacity": "Full capacity"}) + ", "
-             + table.Wind.map({"A": "official wind", "B": "wind shift"})).unique()
-    parts = {n.capitalize(): (table[table.Strategy == n], c) for n, c in (("baseline", NEUTRAL), ("hybrid", ACCENT))}
-    c1, c2 = st.columns(2)
-    with c1:
-        title("Burned area, mean ± std (lower is better)")
-        plot(charts.bars(cases, {n: ([number(v) for v in d["Burned (ha)"]], [number(v, 1) for v in d["Burned (ha)"]], c)
-                                 for n, (d, c) in parts.items()}, "Burned area (ha)"), "burned_40")
-    with c2:
-        title("Fires contained within 10 hours (higher is better)")
-        plot(charts.bars(cases, {n: ([int(v.split("(")[1].rstrip("%)")) / 100 for v in d.Contained], None, c)
-                                 for n, (d, c) in parts.items()}, "Share of fires", percent=True), "contained_40")
-    title("All official criteria, mean ± std")
-    st.dataframe(get_tables(RESULTS / "full_metrics.md")[0], hide_index=True, width="stretch")
-    st.caption("The hybrid burns less on average in all four cases, but not in every single fire. It does **not** contain "
-               "fires faster, and its units walk further: about 10 km more with the 3x3 area. Containment time counts "
-               "contained fires only. Its switching point (15 burning cells) was chosen on other fires. The rules do not say "
-               "whether a unit treats only its 3x3 area or up to its full capacity, so we tested both.")
-
-
-# ---------------------------------------------------------------- tab 3
-def terrain():
-    controls()
-    stretch = st.columns([1, 3])[0].select_slider("Height shown", [1, 2, 3, 4], value=2, format_func=lambda v: f"{v}x")
-    plot(get_3d(s.strategy, s.shifted, s.seed, s.step, stretch), "terrain_3d")
-    html(charts.legend((BURNING, "burning"), (BURNT, "burnt"), (SUPPRESSED, "suppressed"),
-                       ("#2f4a35", "low ground"), ("#a9b184", "high ground")))
-    st.caption("Drag to turn, scroll to zoom. The view stays when the clock moves. Official elevation data, cleaned: "
-               "1,482 to 2,343 m.")
+    top, rows = max(number(v) for v in table["Burned area (ha)"]), ""
+    for i, (_, r) in enumerate(table.iterrows()):
+        name, colour = ("Our plan (hybrid)", HYBRID) if r.Strategy == "hybrid" else ("Nearest flames (baseline)", BASELINE)
+        mean = number(r["Burned area (ha)"])
+        rows += (f"<tr class='{'first' if i % 2 == 0 else ''}'><td>{case[i // 2] if i % 2 == 0 else ''}</td>"
+                 f"<td><i style='background:{colour}'></i>{name}</td>"
+                 f"<td class='bar'><u style='width:{60 * mean / top:.0f}%;background:{colour}'></u>{mean:,.0f} ha</td>"
+                 f"<td>{int(r['Worst 10% (ha)']):,} ha</td><td>{r.Contained}</td>"
+                 f"<td>{number(r['Containment time (min)']) / 60:.1f} h</td><td>{number(r['Total distance (km)']):.0f} km</td></tr>")
+    html("<table class='table'><tr><th>Test</th><th>Plan</th><th>Average burned area</th><th>Worst 10% burn more than</th>"
+         f"<th>Fires contained</th><th>Time to contain</th><th>Walked by all crews</th></tr>{rows}</table>")
+    further = [number(v.split(" (")[0].replace("+", "")) for v in both["Total distance (km)"]]
+    st.caption(f"The honest part: our plan does not contain fires faster, and its crews walk {min(further):.0f} to "
+               f"{max(further):.0f} km more. Time to contain counts contained fires only. The rules do not say if a crew "
+               "treats only its 3x3 cells or up to its full capacity, so we tested both.")
 
 
 # ---------------------------------------------------------------- tab 4
 def blackout():
-    st.write("The true fire is hidden. Sensors are late, noisy and contradict each other. A **particle filter** keeps 200 "
-             "possible fires and trusts the ones that match the readings.")
-    c1, c2 = st.columns(2)
-    scenario = c1.segmented_control("Scenario", ["CAL01", "BLIND01", "BLIND02"], default="CAL01", key="scenario",
-                                    required=True)
-    cutoff = c2.segmented_control("Checkpoint", CHECKPOINTS, default=66, key="checkpoint", required=True,
-                                  format_func=lambda c: f"step {c} · T+{c * 10} min")
-    maps, heat, n = get_blackout(scenario, cutoff)
-    answer = truth()[cutoff] if scenario == "CAL01" else None
-    colours = charts.legend((BURNING, "burning"), (BURNT, "burnt"), ("#4f6a4a", "unburnt"))
+    what("finding a hidden fire when the sensors are late, noisy and contradict each other. We simulate many possible fires "
+         "and trust the ones that match the readings.")
+    c1, c2 = st.columns([1, 1.6])
+    scenario = c1.segmented_control("Official fire", ["CAL01", "BLIND01", "BLIND02"], default="CAL01", key="scenario",
+                                    required=True, label_visibility="collapsed")
+    cutoff = c2.segmented_control("Moment", CHECKPOINTS, default=CHECKPOINTS[-1], key="checkpoint", required=True,
+                                  format_func=lambda c: f"Hour {c // 6}:{c % 6}0", label_visibility="collapsed")
+    pictures, n = get_blackout(scenario, cutoff)
+    colours = charts.legend((FIRE, "Fire now"), (BURNT, "Burnt"), (FOREST, "Forest, grass"), (ROCK, "Rock"))
+    if "truth" in pictures:
+        right = (f"<img src='{pictures['truth']}' alt='The true fire'>{colours}"
+                 f"<em>{n['true_now']:,} cells on fire, {n['true_touched']:,} burning or burnt.</em>")
+    else:
+        right = (f"<div class='unknown'><p>{scenario} is a blind fire: only the organisers know the answer.<br><br>"
+                 "Our predictions are in docs/results/blackout_predictions.csv.</p></div>")
+    html("<div class='cards' style='--n:3'>"
+         f"<div class='card'><h3>What sensors saw</h3><img src='{pictures['sensors']}' alt='Latest sensor readings'>"
+         f"{charts.legend((HEAT[-1], 'Hot reading'), (HEAT[0], 'Cold reading'), (EMPTY, 'Never measured'))}"
+         f"<em>Latest of {n['readings']:,} readings that had arrived. Later ones are never used.</em></div>"
+         f"<div class='card'><h3>What we estimate</h3><img src='{pictures['estimate']}' alt='Our estimate'>{colours}"
+         f"<em>About {n['now']:,.0f} cells on fire, {n['touched']:,.0f} burning or burnt. Mixed colours = not sure.</em></div>"
+         f"<div class='card'><h3>Truth</h3>{right}</div></div>")
 
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        title("1 · Raw sensor readings")
-        plot(charts.chance_map(heat, percent=False), "raw")
-        st.caption(f"Latest reading of each cell; empty = never seen. {n:,} usable readings had arrived. "
-                   "Later ones are never used.")
-    with c2:
-        title("2 · Particle filter reconstruction")
-        now, touched = maps["burning_now"], maps["affected_now"]
-        burnt = np.clip((touched - now) / np.maximum(1 - now, 1e-6), 0, 1)
-        plot(charts.map_figure(charts.fire_picture(now, burnt), 400), "belief")
-        html(colours)
-        st.caption(f"Mixed colours = not sure. Expected: {now.sum():.0f} cells burning, {touched.sum():,.0f} affected.")
-    with c3:
-        title("3 · Truth")
-        if answer:
-            on, all_ = answer["burning_now"], answer["affected_now"]
-            plot(charts.map_figure(charts.fire_picture(on, all_ - on), 400), "truth")
-            html(colours)
-            st.caption(f"{on.sum()} cells burning, {all_.sum():,} affected.")
-        else:
-            st.info(f"{scenario} is a blind fire: only the organisers know the answer. Our predictions are in "
-                    "docs/results/blackout_predictions.csv.")
-
-    c1, c2 = st.columns(2)
-    for col, minutes, key in ((c1, 30, "new_affected_3"), (c2, 60, "new_affected_6")):
-        with col:
-            title(f"New spread within {minutes} minutes")
-            plot(charts.chance_map(maps[key]), key)
-            st.caption(f"Expected: {maps[key].sum():.0f} newly affected cells."
-                       + (f" In truth: {answer[key].sum()}." if answer else ""))
-
-    st.subheader("How good is it? AUC on CAL01")
-    names = {"burning_now": "Burning now", "affected_now": "Affected now", "new_affected_3": "New spread, 30 min",
-             "new_affected_6": "New spread, 60 min"}
-    methods = {"naive: AUC": "Naive baseline (latest reading)", "engine only: AUC": "Fire engine only",
-               "filter: AUC": "Particle filter"}
-    tables = get_tables(RESULTS / "blackout_results.md")[:4]
-    st.dataframe(pd.DataFrame([{"Question": q, **{m: t.iloc[-1][c] for c, m in methods.items()}}
-                               for q, t in zip(names.values(), tables)]), hide_index=True, width="stretch")
-    st.caption("Average of the 5 checkpoints. 0.5 = guessing, 1 = perfect. Burn time and sensor reliability were learned on "
-               "CAL01, so the blind fires may score lower.")
-    with st.expander("AUC at each checkpoint"):
-        st.dataframe(pd.concat([t.iloc[:-1][["Checkpoint", *methods]].rename(columns=methods).assign(Question=q)
-                                for q, t in zip(names.values(), tables)])[["Question", "Checkpoint", *methods.values()]],
-                     hide_index=True, width="stretch")
+    tables = get_tables("blackout_results.md")[:len(QUESTIONS)]
+    scores = [{k: number(t.iloc[-1][f"{k}: AUC"]) for k in ("filter", "engine only", "naive")} for t in tables]
+    html(f"<h2>We tell a burning place from a safe one {scores[0]['filter']:.0%} of the time. "
+         f"The latest reading alone: {scores[0]['naive']:.0%}.</h2>")
+    names = {"filter": ("Our method", HYBRID), "engine only": ("Simulation, no sensors", BASELINE), "naive": ("Latest reading only", BASELINE)}
+    html("<div class='cards' style='--n:4'>" + "".join(
+        f"<div class='card'><small>{q}</small>" + charts.bars([(names[k][0], s[k], f"{s[k]:.0%}", names[k][1]) for k in names])
+        + "</div>" for q, s in zip(QUESTIONS.values(), scores)) + "</div>")
+    st.caption("How often we rank a place where it is true above a place where it is not (the AUC score). 50% = guessing, "
+               "100% = perfect. Average of 5 moments of CAL01. We also learned the sensor errors on CAL01, so the blind fires may score lower.")
 
 
 # ---------------------------------------------------------------- tab 5
+CLEANING = {"duplicate cell_ids": "Map cells listed twice", "fuel_density = -999": "Fake fuel values (-999)",
+            "elevation in feet": "Heights in feet, not metres", "wind speed in km/h": "Wind in km/h, not m/s",
+            "direction is 'wind from'": "Wind direction reversed", "exact duplicate rows": "Copied fire records"}
+INPUTS = {"fuel_density": "Fuel", "wind_toward_target_ms": "Wind", "slope_deg": "Slope", "moisture": "Moisture",
+          "distance_m": "Distance"}
+ADAPTION = {"adaption_heatmap": "Fire spreads most where a steep uphill meets strong wind.",
+            "adaption_importance": "Wind and fuel matter most, as in our own model.",
+            "adaption_predicted": "Its chances are useful, but no model is always right.",
+            "adaption_data_view": "Our fire history, uploaded to Adaption.", "adaption_measure": "The Measure tab with its suggested charts."}
+
+
 def data_and_model():
-    st.subheader("Data quality: before and after cleaning")
-    quality = get_tables(RESULTS / "data_quality_report.md")[0]
-    main = ["duplicate cell_ids", "fuel_density = -999", "elevation in feet", "wind speed in km/h",
-            "direction is 'wind from'", "exact duplicate rows"]
-    columns = ["Table", "Issue", "Before", "After", "What we did", "Why"]
-    st.dataframe(quality[quality.Issue.isin(main)][columns], hide_index=True, width="stretch")
-    with st.expander("All checks"):
-        st.dataframe(quality[columns], hide_index=True, width="stretch")
+    what("how we repaired the official data, how well our model learned how fire spreads, and an independent check.")
+    html("<h2>Data cleaning: before and after</h2>")
+    quality = get_tables("data_quality_report.md")[0].set_index("Issue")
+    count = lambda text: f"{int(text.split()[0]):,}"
+    cards([(name, f"{count(quality.Before[k])} → {count(quality.After[k])}", f"{quality.Before[k].split()[1]}: {escape(quality['What we did'][k])}")
+           for k, name in CLEANING.items()], 3)
 
-    c1, c2 = st.columns(2)
-    models = get_tables(RESULTS / "ml_results.md")[0]
+    text = (RESULTS / "ml_results.md").read_text(encoding="utf-8")
+    rows, fires = re.search(r"(\d+) official transitions from (\d+) fires", text).groups()
+    models = get_tables("ml_results.md")[0]
     best = models[models.Probabilities.isin(["Platt", "not trained"])]
-    with c1:
-        st.subheader("Fire spread models")
-        title("AUC on fires the model has not seen (0.5 = guessing)")
-        plot(charts.bars(best.Model, {"AUC": ([number(v) for v in best.AUC], [number(v, 1) for v in best.AUC], NEUTRAL)},
-                         "AUC"), "models")
-        st.caption("In the simulator: **logistic regression with Platt calibration**. It has the most truthful chances "
-                   "(lowest Brier score): when it says 30%, about 30% of such cells really ignite.")
-    with c2:
-        st.subheader("What drives the spread")
-        title("AUC lost when one input is shuffled (our XGBoost)")
-        row = get_tables(RESULTS / "importance_comparison.md")[0].set_index("Model").loc["XGBoost"].drop("Ranking")
-        names = {"fuel_density": "Fuel", "wind_toward_target_ms": "Wind", "slope_deg": "Slope", "moisture": "Moisture",
-                 "distance_m": "Distance"}
-        plot(charts.bars(list(names.values()), {"AUC lost": ([number(row[k]) for k in names],
-                                                             [number(row[k], 1) for k in names], NEUTRAL)},
-                         "AUC lost"), "importance")
-        st.caption("Fuel and wind are nearly tied. Adaption ranks wind first, fuel second, then the same order.")
-    with st.expander("All models and scores"):
-        st.dataframe(models, hide_index=True, width="stretch")
-        st.caption("12,000 official transitions from 120 fires. 5 folds, split by fire: no fire is in both train and test.")
+    saved = re.search(r"Saved model: (.+?) with", text)[1]
+    formula = "Hand formula"
+    auc = {r.Model: number(r.AUC) for _, r in best.iterrows()}
+    weights = get_tables("importance_comparison.md")[0].set_index("Model").loc[saved]
+    weights = {name: number(weights[k]) for k, name in INPUTS.items()}
+    html(f"<h2>Learned model beats the hand-written formula</h2><div class='cards' style='--n:2'><div class='card'><small>Score on fires the "
+         "model has never seen</small>" + charts.bars([(m, v, f"{v:.1%}", BASELINE if m == formula else HYBRID) for m, v in auc.items()])
+         + f"<em>50% = guessing, 100% = perfect (AUC). Learned from {int(rows):,} records of {fires} fires. "
+         f"The simulator uses {saved.lower()}: its chances are the most truthful.</em></div>"
+         "<div class='card'><small>What drives the fire</small>"
+         + charts.bars([(k, v, f"{100 * v:.1f} points", HYBRID) for k, v in weights.items()], max(weights.values()))
+         + "<em>Score the model loses when it may not use this input. Fuel and wind are nearly tied.</em></div></div>")
 
-    st.subheader("Independent check with Adaption")
-    st.write("Adaption analysed the same fire history (12,120 rows) on its own. It found that fire spreads most where "
-             "**steep uphill meets strong wind** (up to 62%), which confirms our rules.")
-    pictures = sorted((p for p in SCREENSHOTS.glob("adaption_*.png")),
-                      key=lambda p: (p.stem in ("adaption_data_view", "adaption_measure"), p.stem))
-    for i in range(0, len(pictures), 2):
-        for col, p in zip(st.columns(2), pictures[i:i + 2]):
-            col.image(str(p), caption=p.stem.replace("_", " ").capitalize(), width="stretch")
-    with st.expander("How we used Adaption (full text)"):
-        text = (ROOT / "docs" / "adaption_usage.md").read_text(encoding="utf-8").split("## Where the numbers")[0]
-        # the pictures are already shown above, and local image links do not work inside the app
-        lines = [x for x in text.splitlines() if not (x.startswith("![") or (x.startswith("*") and not x.startswith("**")))]
-        st.markdown("\n".join(lines))
+    html("<h2>Independent check with Adaption AI</h2><div class='cards' style='--n:3'>" + "".join(
+        f"<div class='card'><img class='shot' "
+        f"src='{get_image(SCREENSHOTS / f'{k}.png')}' alt='{t}'><em>{t}</em></div>" for k, t in ADAPTION.items())
+         + "<div class='card'><small>Why we trust this check</small><em>Adaption looked at the same official fire history on "
+         "its own, without our rules or our code. It found the same pattern that drives our simulator. The full story is "
+         "in docs/adaption_usage.md.</em></div></div>")
+    with st.expander("All cleaning steps and model scores"):
+        st.dataframe(quality.reset_index()[["Table", "Issue", "Before", "After", "What we did", "Why"]], hide_index=True, width="stretch")
+        st.dataframe(models, hide_index=True, width="stretch")
 
 
 # ---------------------------------------------------------------- page
 TABS = {"Mission Control": mission_control, "Strategy Race": strategy_race, "3D Terrain": terrain,
         "Blackout": blackout, "Data & Model": data_and_model}
 
-
-def remember():
-    """Set the defaults, and keep the choices while another tab is open (Streamlit forgets hidden ones)."""
-    for name, value in DEFAULTS.items():
-        s[name] = s.get(name, value)
-
-
-def console(timer):
-    remember()
-    tick()
-    kpi_bar()
-    for tab, draw in zip(st.tabs(list(TABS), key="tab", on_change="rerun"), TABS.values()):
-        if tab.open:                                    # only the open tab is drawn, so playback stays quick
-            with tab:
-                draw()
-    wanted = SPEEDS[s.speed][0] if s.playing and s.step < LAST and s.tab in list(TABS)[:3] else None
-    if s.step == LAST and s.playing:
-        s.playing, wanted = False, None
-    if wanted != timer:                                 # start, stop or change the timer
-        st.rerun()
-
-
-DEFAULTS = dict(seed=201, strategy="Hybrid", shifted=False, step=0, speed="2x", playing=False, last_tick=0.0,
-                tab="Mission Control")
-remember()
 html(f"<style>{(ROOT / 'ui' / 'style.css').read_text(encoding='utf-8')}</style>"
-     "<div class='brand'><b>FIRELINE</b><span>Mission Control</span>"
-     "<i>Nilgiris forest fire response · Team Zero Downtime · offline</i></div>")
-timer = SPEEDS[s.speed][0] if s.playing and s.step < LAST and s.tab in list(TABS)[:3] else None
-st.fragment(console, run_every=timer)(timer)
+     "<div class='brand'><b>FIRELINE</b><span>Team Zero Downtime · works offline</span></div>")
+for tab, draw in zip(st.tabs(list(TABS), key="tab", on_change="rerun"), TABS.values()):
+    if tab.open:                                        # only the open tab is drawn
+        with tab:
+            draw()

@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<style>
+/* Same look as ui/style.css. No outside files: this page works offline. */
+:root { --accent:#FF6B35; --bg:#0B0E13; --panel:#121821; --line:#1F2733; --text:#E8EDF2; --dim:#93A1B0; --blue:#3B82F6; --map:440px; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums; overflow:hidden; }
+#what { margin:0 0 8px; height:20px; color:var(--dim); white-space:nowrap; } #what b { color:var(--text); font-weight:600; }
+button, select { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:10px; height:36px; cursor:pointer; }
+button:hover, select:hover { border-color:#3a4657; }
+:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
+#controls { display:flex; align-items:center; gap:16px; margin-bottom:16px; }
+#play { width:104px; background:var(--accent); border-color:var(--accent); color:#0B0E13; font-weight:600; display:flex; align-items:center; justify-content:center; gap:8px; }
+#play i { width:0; height:0; border:6px solid transparent; border-left:10px solid #0B0E13; border-right:0; }
+#play.on i { width:10px; height:12px; border:solid #0B0E13; border-width:0 3px; }
+.group { display:flex; } .group button { border-radius:0; margin-left:-1px; padding:0 12px; color:var(--dim); }
+.group button:first-child { border-radius:10px 0 0 10px; } .group button:last-child { border-radius:0 10px 10px 0; }
+.group button.on { color:var(--text); background:#243042; }
+#scrub { flex:1; min-width:120px; accent-color:var(--text); height:20px; cursor:pointer; }
+#clock { font-size:20px; white-space:nowrap; min-width:104px; }
+#wind { display:flex; align-items:center; gap:8px; padding:0 12px; white-space:nowrap; }
+#wind i { width:30px; height:16px; border-radius:8px; background:#3a4657; position:relative; transition:background .15s; }
+#wind i::after { content:""; position:absolute; width:12px; height:12px; border-radius:50%; background:#fff; top:2px; left:2px; transition:left .15s; }
+#wind[aria-checked=true] i { background:var(--blue); } #wind[aria-checked=true] i::after { left:16px; }
+select { padding:0 8px; }
+#kpis { flex:0 0 184px; display:flex; flex-direction:column; gap:8px; height:var(--map); }
+.kpi { flex:1; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:0 16px; display:flex; flex-direction:column; justify-content:center; white-space:nowrap; }
+.kpi:first-child { border-left:4px solid var(--accent); padding-left:13px; }
+small { font-size:12px; letter-spacing:.6px; text-transform:uppercase; color:var(--dim); }
+.kpi strong { font-size:28px; line-height:1.25; font-weight:600; } .kpi em { font-style:normal; font-size:13px; color:var(--dim); }
+#stage { display:flex; gap:16px; }
+.view { width:var(--map); flex:none; }
+h3 { margin:0 0 8px; height:28px; font-size:20px; line-height:28px; font-weight:600; } h3 span { font-size:14px; font-weight:400; color:var(--dim); margin-left:4px; }
+.box { position:relative; width:var(--map); height:var(--map); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+.box canvas { position:absolute; inset:0; width:100%; height:100%; }
+.hills { width:100%; cursor:grab; touch-action:none; background:radial-gradient(ellipse at 50% 60%, #18202B, #0B0E13 70%); } .hills:active { cursor:grabbing; }
+.count { display:flex; align-items:baseline; gap:8px; margin-top:8px; white-space:nowrap; }
+.count b { font-size:28px; line-height:1.2; font-weight:600; } .count span { color:var(--dim); }
+.count .state { margin-left:auto; }
+aside { flex:1; min-width:0; display:flex; flex-direction:column; }
+#logbox { height:var(--map); display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+#logbox h3 { margin:0; height:auto; padding:8px 16px; border-bottom:1px solid var(--line); }
+#log { flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#3a4657 transparent; }
+#log section { display:flex; gap:12px; padding:8px 16px; border-bottom:1px solid var(--line); color:var(--dim); }
+#log section.now { background:#1A2230; color:var(--text); } #log b { flex:0 0 34px; color:var(--text); font-weight:600; }
+#log p { margin:0 0 4px; } #log p:last-child { margin:0; } #log .hq { color:var(--text); font-weight:600; } #log .safety { color:#f2c14e; }
+.less { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin-bottom:16px; }
+.less strong { font-size:28px; line-height:1.3; font-weight:600; display:block; } .less em { font-style:normal; font-size:13px; color:var(--dim); }
+#chartbox { flex:1; min-height:120px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-direction:column; }
+#chart { flex:1; width:100%; min-height:0; }
+#legend { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:12px; color:var(--dim); font-size:13px; }
+#legend span { white-space:nowrap; display:flex; align-items:center; gap:6px; }
+#legend i { width:13px; height:13px; border-radius:3px; border:1px solid #aeb8c4; }
+#legend i.line { height:0; width:20px; border:0; border-top:2.5px solid; border-radius:0; } #legend i.dots { border-top-style:dotted; }
+#legend i.crew { border-radius:50%; border-width:2.5px; background:var(--bg); }
+#tip { position:fixed; pointer-events:none; background:#1a2230; border:1px solid #3a4657; border-radius:10px; padding:8px 12px; font-size:13px; display:none; z-index:9; white-space:nowrap; }
+</style></head><body>
+<p id="what"></p>
+<div id="controls">
+  <button id="play" aria-label="Play or pause"><i></i><span>Play</span></button>
+  <div class="group" id="speed" role="group" aria-label="Speed"><button data-v="1">1x</button><button data-v="2">2x</button><button data-v="4">4x</button></div>
+  <span id="clock"></span>
+  <input id="scrub" type="range" min="0" max="60" step="0.05" value="0" aria-label="Time">
+  <button id="wind" role="switch" title="After 3:20 hours the wind turns and blows to the north"><i></i>Wind shift</button>
+  <select id="seed" aria-label="Fire"></select>
+  <select id="plan" aria-label="Plan"><option value="hybrid">Our plan (hybrid)</option><option value="baseline">Nearest flames (baseline)</option></select>
+</div>
+<div id="stage"></div><div id="legend"></div><div id="tip"></div>
+<script>
+"use strict";
+const MODE = "__MODE__", DATA = "__DATA__";
+const N = 64, CELLS = N * N, LAST = 60, CREWS = 6, $ = id => document.getElementById(id);
+const COLOUR = { fire:[255,92,30], burnt:[31,33,37], treated:[59,130,246] }, SOON = "#ffd166", LATER = "#d9b8ff";
+const RING = ["#8d9aa8", "#ffffff", "#3B82F6", "#f2c14e"], DOING = ["waiting", "walking", "treating cells", "resting"];
+const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const hhmm = t => `${Math.floor(t / 6)}:${String(Math.floor(t % 6) * 10).padStart(2, "0")}`;
+const ha = v => Math.round(v).toLocaleString("en-US");
+
+// ---- the clock and the choices: kept on the main page, so every tab shows the same moment
+let host = window; try { parent.document; host = parent; } catch (e) {}
+const S = host.fireline || (host.fireline = { t:12, playing:true, speed:2, wind:"A", seed:String(DATA.seeds[1]), plan:"hybrid" });
+
+// ---- unpack the recordings
+const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const facts = bytes(DATA.facts), terrain = new Image();
+async function unpack(run) {
+  const stream = new Blob([bytes(run.maps)]).stream().pipeThrough(new DecompressionStream("deflate"));
+  const all = new Uint8Array(await new Response(stream).arrayBuffer());
+  Object.assign(run, { lit:all.subarray(0, CELLS), out:all.subarray(CELLS, 2 * CELLS), treated:all.subarray(2 * CELLS, 3 * CELLS),
+                       chance:all.subarray(3 * CELLS), lines:{} });
+  run.burning = Array.from({ length:LAST + 1 }, (_, t) => {
+    let n = 0; for (let c = 0; c < CELLS; c++) n += t >= run.lit[c] && t < run.out[c] && t < run.treated[c]; return n; });
+  run.nTreated = Array.from({ length:LAST + 1 }, (_, t) => run.treated.reduce((n, s) => n + (s <= t), 0));
+}
+const get = plan => DATA.runs[`${plan}_${S.wind}_${S.seed}`];
+
+// ---- forecast lines: around all cells with at least 50% chance (marching squares, in cell units)
+function outline(run, t, which) {
+  const key = t + "_" + which; if (run.lines[key]) return run.lines[key];
+  const start = (t * 2 + which) * CELLS, path = new Path2D(), LEVEL = 50;
+  const v = (r, c) => r < 0 || c < 0 || r >= N || c >= N ? 0 : run.chance[start + r * N + c];
+  for (let r = -1; r < N; r++) for (let c = -1; c < N; c++) {
+    const q = [v(r, c), v(r, c + 1), v(r + 1, c + 1), v(r + 1, c)], on = q.map(x => x >= LEVEL);
+    if (on.every(x => x === on[0])) continue;
+    const mix = (a, b) => (LEVEL - q[a]) / (q[b] - q[a]), x = c + .5, y = r + .5, hit = [];
+    if (on[0] !== on[1]) hit.push([x + mix(0, 1), y]);
+    if (on[1] !== on[2]) hit.push([x + 1, y + mix(1, 2)]);
+    if (on[3] !== on[2]) hit.push([x + mix(3, 2), y + 1]);
+    if (on[0] !== on[3]) hit.push([x, y + mix(0, 3)]);
+    for (let k = 0; k + 1 < hit.length; k += 2) { path.moveTo(...hit[k]); path.lineTo(...hit[k + 1]); }
+  }
+  return run.lines[key] = path;
+}
+
+function badge(g, x, y, R, dpr, name, colour) {          // a crew: its number in a ring that shows what it does
+  g.beginPath(); g.arc(x, y, R, 0, 7); g.fillStyle = "#0B0E13"; g.fill(); g.lineWidth = 2.5 * dpr; g.strokeStyle = colour; g.stroke();
+  g.font = `600 ${13 * dpr}px "Segoe UI",sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff"; g.fillText(name, x, y + dpr);
+}
+
+// ---- one map on a canvas
+class MapView {
+  constructor(parent, plan) {
+    this.plan = plan; this.crews = [];
+    this.box = parent.appendChild(Object.assign(document.createElement("div"), { className:"box" }));
+    this.canvas = this.box.appendChild(document.createElement("canvas")); this.g = this.canvas.getContext("2d");
+    [this.cells, this.glow] = [0, 1].map(() => { const c = document.createElement("canvas"); c.width = c.height = N; return c; });
+    this.ink = this.cells.getContext("2d"); this.light = this.glow.getContext("2d");
+    this.image = this.ink.createImageData(N, N); this.halo = this.light.createImageData(N, N);
+    this.heat = new Float32Array(CELLS); this.soft = new Float32Array(CELLS);
+    this.box.onmousemove = e => { this.mouse = e; this.tip(); }; this.box.onmouseleave = () => { this.mouse = null; $("tip").style.display = "none"; };
+  }
+  get run() { return get(this.plan || S.plan); }
+  size() { this.dpr = window.devicePixelRatio || 1; const px = Math.round(this.box.clientWidth * this.dpr); if (this.canvas.width !== px) this.canvas.width = this.canvas.height = px; }
+  fire(T, now) {                                        // cells fade from one state to the next, glow around the flames
+    const { lit, out, treated } = this.run, d = this.image.data, h = this.halo.data, { heat, soft } = this;
+    for (let c = 0, p = 0; c < CELLS; c++, p += 4) {
+      const s = clamp(T - treated[c] + 1), b = clamp(T - out[c] + 1) * (1 - s), f = clamp(T - lit[c] + 1) * (1 - s) - b;
+      const fire = f > 0 ? f : 0, sum = s + b + fire; heat[c] = fire;
+      if (!sum) { d[p + 3] = 0; continue; }
+      const flicker = fire ? 1 + .1 * Math.sin(now / 260 + c * 2.4) : 1;
+      for (let k = 0; k < 3; k++) d[p + k] = (COLOUR.fire[k] * fire * flicker + COLOUR.burnt[k] * b + COLOUR.treated[k] * s) / sum;
+      d[p + 3] = 240 * Math.min(1, sum);
+    }
+    for (let r = 0, c = 0; r < N; r++) for (let q = 0; q < N; q++, c++) {         // blur sideways, then up and down
+      let v = heat[c] * 3; if (q > 0) v += heat[c - 1] * 2; if (q > 1) v += heat[c - 2]; if (q < N - 1) v += heat[c + 1] * 2; if (q < N - 2) v += heat[c + 2];
+      soft[c] = v / 9; }
+    for (let r = 0, c = 0; r < N; r++) for (let q = 0; q < N; q++, c++) {
+      let v = soft[c] * 3; if (r > 0) v += soft[c - N] * 2; if (r > 1) v += soft[c - 2 * N]; if (r < N - 1) v += soft[c + N] * 2; if (r < N - 2) v += soft[c + 2 * N];
+      const p = c * 4; h[p] = 255; h[p + 1] = 120; h[p + 2] = 40; h[p + 3] = 150 * v / 9; }
+    this.ink.putImageData(this.image, 0, 0); this.light.putImageData(this.halo, 0, 0);
+  }
+  draw(T, now, crews = true) {
+    const g = this.g, px = this.canvas.width, run = this.run, t = Math.floor(T), k = px / N, dpr = this.dpr;
+    this.fire(T, now);
+    g.imageSmoothingEnabled = true; g.drawImage(terrain, 0, 0, px, px);
+    g.imageSmoothingEnabled = false; g.drawImage(this.cells, 0, 0, px, px);
+    g.imageSmoothingEnabled = true; g.globalCompositeOperation = "lighter"; g.drawImage(this.glow, 0, 0, px, px); g.globalCompositeOperation = "source-over";
+    g.save(); g.scale(k, k);
+    for (const [which, colour, dash] of [[1, LATER, [.35, .55]], [0, SOON, []]]) {
+      const path = outline(run, t, which); g.setLineDash([]); g.lineWidth = 3.6 * dpr / k; g.strokeStyle = "rgba(11,14,19,.55)"; g.stroke(path);
+      g.setLineDash(dash); g.lineCap = "round"; g.lineWidth = 2 * dpr / k; g.strokeStyle = colour; g.stroke(path);
+    }
+    g.setLineDash([]); g.restore(); if (crews) this.drawCrews(T, t, T - t, k, dpr);
+  }
+  drawCrews(T, t, part, k, dpr) {
+    const g = this.g, run = this.run, next = Math.min(LAST, t + 1), R = 11 * dpr, px = this.canvas.width;
+    const at = (s, i) => [(run.x[s][i] + .5) * k, (run.y[s][i] + .5) * k];
+    const spot = Array.from({ length:CREWS }, (_, i) => { const a = at(t, i), b = at(next, i); return [a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part]; });
+    g.lineJoin = g.lineCap = "round";
+    for (let i = 0; i < CREWS; i++) for (let s = Math.max(0, t - 8); s <= t; s++) {      // faint trail: the last 80 minutes
+      const a = at(s, i), b = s === t ? spot[i] : at(s + 1, i); if (a[0] === b[0] && a[1] === b[1]) continue;
+      g.strokeStyle = `rgba(255,255,255,${.06 + .34 * clamp(1 - (T - s) / 9)})`; g.lineWidth = 2.5 * dpr; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); }
+    for (let round = 0; round < 6; round++) for (let i = 0; i < CREWS; i++) for (let j = 0; j < i; j++) {      // do not cover each other
+      let dx = spot[i][0] - spot[j][0], dy = spot[i][1] - spot[j][1], d = Math.hypot(dx, dy); const gap = 2.25 * R - d; if (gap <= 0) continue;
+      if (d < 1) { dx = Math.cos(i); dy = Math.sin(i); d = 1; }
+      spot[i][0] += dx / d * gap / 2; spot[i][1] += dy / d * gap / 2; spot[j][0] -= dx / d * gap / 2; spot[j][1] -= dy / d * gap / 2; }
+    this.crews = spot.map((p, i) => {
+      const x = Math.min(px - R - 2, Math.max(R + 2, p[0])), y = Math.min(px - R - 2, Math.max(R + 2, p[1]));
+      badge(g, x, y, R, dpr, i + 1, RING[run.status[t][i]]); return [x / dpr, y / dpr]; });
+  }
+  tip() {
+    const e = this.mouse, box = this.box.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top, t = Math.floor(S.t), run = this.run;
+    const c = Math.min(N - 1, Math.max(0, Math.floor(y / box.height * N))) * N + Math.min(N - 1, Math.max(0, Math.floor(x / box.width * N)));
+    const crew = this.crews.findIndex(p => Math.hypot(p[0] - x, p[1] - y) < 13), tip = $("tip");
+    const state = t >= run.treated[c] ? "Treated by crews" : t >= run.out[c] ? "Burnt" : t >= run.lit[c] ? "Fire now" : facts[2 * CELLS + c] ? "Rock, cannot burn" : "Forest or grass";
+    tip.innerHTML = crew >= 0 ? `<b>Crew ${crew + 1}</b><br>${DOING[run.status[t][crew]]}`
+      : `<b>${state}</b><br>Fuel ${facts[c]}% · slope ${facts[CELLS + c]}°<br>Wind ${run.wind[t].join(" ")}`;
+    tip.style.display = "block";
+    tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 14) + "px"; tip.style.top = Math.min(innerHeight - tip.offsetHeight - 8, e.clientY + 14) + "px";
+  }
+}
+
+// ---- the same map laid over the hills (WebGL)
+class HillView {
+  constructor(parent) {
+    this.box = parent.appendChild(Object.assign(document.createElement("div"), { className:"box hills" }));
+    [this.canvas, this.top] = [0, 1].map(() => this.box.appendChild(document.createElement("canvas"))); this.ink = this.top.getContext("2d");
+    this.map = new MapView(document.createElement("div"), null); this.map.canvas.width = this.map.canvas.height = 1024; this.map.dpr = 1.6;
+    this.eye = { turn:-.35, tilt:.72, far:3.05 }; this.low = Math.min(...DATA.hills); this.start();
+    this.box.onpointerdown = e => { this.grab = [e.clientX, e.clientY]; this.box.setPointerCapture(e.pointerId); }; this.box.onpointerup = () => this.grab = null;
+    this.box.onpointermove = e => { if (!this.grab) return; const E = this.eye; E.turn += (e.clientX - this.grab[0]) / 200; E.tilt = Math.min(1.5, Math.max(.15, E.tilt + (e.clientY - this.grab[1]) / 250)); this.grab = [e.clientX, e.clientY]; dirty = true; };
+    this.box.addEventListener("wheel", e => { e.preventDefault(); this.eye.far = Math.min(6, Math.max(1.8, this.eye.far * (1 + e.deltaY / 1000))); dirty = true; }, { passive:false });
+  }
+  get run() { return this.map.run; }
+  height(r, c) { return (DATA.hills[r * 128 + c] - this.low) / 3200 * 2; }                 // 1 = 3.2 km; heights drawn twice as high
+  start() {
+    const gl = this.gl = this.canvas.getContext("webgl", { antialias:true, alpha:true, preserveDrawingBuffer:true }); if (!gl) return;
+    const shader = (type, code) => { const x = gl.createShader(type); gl.shaderSource(x, code); gl.compileShader(x); return x; }, p = gl.createProgram();
+    gl.attachShader(p, shader(gl.VERTEX_SHADER, "attribute vec3 a; attribute vec3 b; uniform mat4 m; varying vec3 v; void main() { v = b; gl_Position = m * vec4(a, 1.); }"));
+    gl.attachShader(p, shader(gl.FRAGMENT_SHADER, "precision mediump float; varying vec3 v; uniform sampler2D s; void main() { gl_FragColor = vec4(mix(texture2D(s, v.xy).rgb * 1.35, vec3(.13, .17, .22), v.z), 1.); }"));
+    gl.linkProgram(p); gl.useProgram(p); gl.enable(gl.DEPTH_TEST);
+    const G = 128, points = [], faces = [], add = (r, c, y, wall) => points.push(c / (G - 1) * 2 - 1, y, r / (G - 1) * 2 - 1, c / (G - 1), r / (G - 1), wall) / 6 - 1;
+    for (let r = 0; r < G; r++) for (let c = 0; c < G; c++) add(r, c, this.height(r, c), 0);
+    for (let r = 0; r < G - 1; r++) for (let c = 0; c < G - 1; c++) { const i = r * G + c; faces.push(i, i + 1, i + G, i + 1, i + G + 1, i + G); }
+    for (const at of [i => [0, i], i => [G - 1, i], i => [i, 0], i => [i, G - 1]]) for (let i = 0; i < G - 1; i++) {     // the four side walls
+      const q = [at(i), at(i + 1)].flatMap(([r, c]) => [add(r, c, this.height(r, c), 1), add(r, c, -.05, 1)]); faces.push(q[0], q[1], q[2], q[1], q[3], q[2]); }
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(faces), gl.STATIC_DRAW); this.count = faces.length;
+    ["a", "b"].forEach((name, i) => { const at = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 3, gl.FLOAT, false, 24, i * 12); });
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); this.matrix = gl.getUniformLocation(p, "m");
+  }
+  size() { this.dpr = Math.min(2, window.devicePixelRatio || 1); for (const c of [this.canvas, this.top]) { c.width = this.box.clientWidth * this.dpr; c.height = this.box.clientHeight * this.dpr; } }
+  camera() {                                            // turn, tilt, step back, perspective: one 4x4 matrix
+    const { turn, tilt, far } = this.eye, a = Math.cos(turn), b = Math.sin(turn), c = Math.cos(tilt), d = Math.sin(tilt), f = 2.25, w = f * this.canvas.height / this.canvas.width, up = .02, z = 1.002;
+    return [w * a, f * b * d, -d * 0 + z * b * c, b * c, 0, f * c, -z * d, -d, w * b, -f * a * d, -z * a * c, -a * c, 0, -f * c * up, z * (far + d * up) - .2, far + d * up];
+  }
+  draw(T, now) {
+    const gl = this.gl, g = this.ink, W = this.top.width, H = this.top.height, dpr = this.dpr, run = this.run, t = Math.floor(T), next = Math.min(LAST, t + 1); g.clearRect(0, 0, W, H);
+    if (!gl) { g.fillStyle = "#93a1b0"; g.font = `${16 * dpr}px "Segoe UI"`; g.textAlign = "center"; g.fillText("This browser cannot draw 3D (WebGL is off).", W / 2, H / 2); return; }
+    this.map.draw(T, now, false); const m = this.camera();
+    gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.uniformMatrix4fv(this.matrix, false, m);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, this.map.canvas); gl.generateMipmap(gl.TEXTURE_2D); gl.drawElements(gl.TRIANGLES, this.count, gl.UNSIGNED_SHORT, 0);
+    const screen = (x, y, z) => { const p = [0, 1, 3].map(i => m[i] * x + m[4 + i] * y + m[8 + i] * z + m[12 + i]); return [(p[0] / p[2] + 1) / 2 * W, (1 - p[1] / p[2]) / 2 * H, p[2]]; };
+    const crews = Array.from({ length:CREWS }, (_, i) => { const [c, r] = ["x", "y"].map(k => run[k][t][i] + (run[k][next][i] - run[k][t][i]) * (T - t) + .5);
+      const y = this.height(Math.min(127, Math.round(r * 2)), Math.min(127, Math.round(c * 2))), at = [c / 32 - 1, r / 32 - 1]; return { i, foot:screen(at[0], y, at[1]), head:screen(at[0], y + .12, at[1]) }; });
+    for (const { i, foot, head } of crews.sort((a, b) => b.foot[2] - a.foot[2])) {
+      g.strokeStyle = "#fff"; g.lineWidth = 1.5 * dpr; g.beginPath(); g.moveTo(foot[0], foot[1]); g.lineTo(head[0], head[1]); g.stroke(); badge(g, head[0], head[1], 11 * dpr, dpr, i + 1, RING[run.status[t][i]]); }
+  }
+}
+
+// ---- page parts
+const RACE = MODE === "race", HILLS = MODE === "hills", views = [], stage = $("stage"), chart = { canvas:null };
+const el = (parent, tag, cls, html = "") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; parent.appendChild(e); return e; };
+function build() {
+  $("seed").innerHTML = DATA.seeds.map(s => `<option value="${s}">Fire ${s}</option>`).join("");
+  $("what").innerHTML = "<b>What this shows:</b> " + { mission:"one simulated fire on the real Nilgiris terrain, and what each of our six crews does about it.",
+    race:"the same fire fought in two ways. Left: every crew runs to the nearest flames. Right: our plan cuts firebreaks where the fire is going.",
+    hills:"the same moment on the real hills. Fire runs faster uphill. Drag to turn, scroll to zoom. Heights are drawn twice as high." }[MODE];
+  if (RACE) {
+    $("plan").remove();
+    for (const [plan, name] of [["baseline", "Nearest flames <span>baseline</span>"], ["hybrid", "Our plan <span>hybrid</span>"]]) {
+      const v = el(stage, "div", "view", `<h3>${name}</h3>`), map = new MapView(v, plan);
+      map.count = el(v, "div", "count", `<b></b><span>ha burned</span><span class="state"></span>`); views.push(map);
+    }
+    el(stage, "aside", "", `<h3>Our plan burns</h3><div class="less"><small>Now</small><strong id="nowLess"></strong><em id="nowText"></em></div>
+      <div class="less"><small>After 10 hours</small><strong id="endLess"></strong><em id="endText"></em></div>
+      <div id="chartbox"><small>Burned area, ha</small><canvas id="chart"></canvas></div>`);
+    chart.canvas = $("chart");
+  } else if (HILLS) views.push(new HillView(stage));
+  else {
+    const v = el(stage, "div", "view"); views.push(new MapView(v, null));
+    el(stage, "div", "", ["Burned area", "Crews busy", "Cells treated", "Distance walked", "Wind"].map((n, i) =>
+      `<div class="kpi"><small>${n}</small><strong id="k${i}"></strong><em id="n${i}"></em></div>`).join("")).id = "kpis";
+    el(stage, "aside", "", `<div id="logbox"><h3>Decision log <span>newest first</span></h3><div id="log" tabindex="0"></div></div>`);
+  }
+  const box = c => `background:rgb(${c})`;
+  $("legend").innerHTML = [[box(COLOUR.fire), "Fire now"], [box(COLOUR.burnt), "Burnt"], [box(COLOUR.treated), "Firebreak"], ["background:#5E7050", "Forest, grass"],
+    ["background:#747B82", "Rock"], [`border-color:${SOON}`, "Predicted fire in 30 min", "line"], [`border-color:${LATER}`, "Predicted fire in 60 min", "line dots"],
+    ...[1, 2, 3, 0].map(k => [`border-color:${RING[k]}`, "Crew " + DOING[k].split(" ")[0], "crew"])].map(([css, text, cls = ""]) => `<span><i class="${cls}" style="${css}"></i>${text}</span>`).join("");
+}
+function layout() {                                     // maps as big as the screen allows, without scrolling
+  let frame = null, room = 640;
+  try { frame = window.frameElement; const page = frame.closest('[data-testid="stMain"]'); room = parent.innerHeight - frame.getBoundingClientRect().top - (page ? page.scrollTop : 0); } catch (e) {}
+  const W = document.documentElement.clientWidth, used = 28 + 48 + 12 + $("legend").offsetHeight + 16;      // caption, controls, legend, edge
+  const widest = RACE ? (W - 32 - 264) / 2 : HILLS ? 2000 : W - 32 - 184 - 400;
+  const other = used + (RACE ? 36 + 44 : 0);
+  document.documentElement.style.setProperty("--map", Math.floor(Math.max(300, Math.min(widest, room - other))) + "px");
+  for (const v of views) v.size();
+  if (chart.canvas) { const r = devicePixelRatio || 1; chart.canvas.width = chart.canvas.clientWidth * r; chart.canvas.height = chart.canvas.clientHeight * r; }
+  if (frame) frame.style.height = frame.parentElement.style.height = Math.ceil(document.body.getBoundingClientRect().height + 4) + "px";
+  shown = null;
+}
+const situation = (run, t) => run.end > 0 && t >= run.end ? `Contained at ${hhmm(run.end)}` : `Still burning, ${run.burning[t]} cell${run.burning[t] === 1 ? "" : "s"}`;
+const between = (list, T) => { const t = Math.floor(T), n = Math.min(LAST, t + 1); return list[t] + (list[n] - list[t]) * (T - t); };
+let shown = null;
+function texts(T) {                                     // numbers every frame, sentences only when the step changes
+  const t = Math.floor(T), key = [t, S.wind, S.seed, S.plan].join();
+  if (RACE) {
+    const [base, ours] = views.map(v => v.run.burned), less = (id, s) => {
+      const a = between(ours, s), b = between(base, s), d = Math.round((1 - a / b) * 100);
+      $(id + "Less").textContent = `${Math.abs(d)}% ${d < 0 ? "more" : "less"}`; $(id + "Text").textContent = `${ha(a)} ha instead of ${ha(b)} ha`; };
+    for (const v of views) v.count.children[0].textContent = ha(between(v.run.burned, T));
+    less("now", T); less("end", LAST);
+  }
+  else if (!HILLS) { $("k0").textContent = ha(between(get(S.plan).burned, T)) + " ha"; $("k3").textContent = between(get(S.plan).km, T).toFixed(1) + " km"; }
+  $("clock").textContent = "Hour " + hhmm(t);
+  if (document.activeElement !== $("scrub") || S.playing) $("scrub").value = T;
+  if (key === shown) return; shown = key;
+  if (RACE) {
+    for (const v of views) v.count.children[2].textContent = situation(v.run, t) + ` · ${v.run.km[t].toFixed(0)} km walked`;
+   
+  } else if (!HILLS) {
+    const run = get(S.plan), n = run.deployments[t];
+    $("n0").textContent = situation(run, t); $("k1").textContent = run.status[t].filter(x => x).length + " of " + CREWS; $("n1").textContent = "walk, treat or rest";
+    $("k2").textContent = run.nTreated[t]; $("n2").textContent = "cut or put out"; $("n3").textContent = n ? (run.km[t] / n).toFixed(1) + " km per job" : "no job done yet"; [$("k4").textContent, $("n4").textContent] = run.wind[t];
+    const log = $("log"); log.replaceChildren(...run.log.filter(e => e[0] <= t).reverse().map(([s, lines]) => {
+      const step = document.createElement("section"), text = document.createElement("div"); step.className = s === t ? "now" : ""; step.append(Object.assign(document.createElement("b"), { textContent:hhmm(s) }), text);
+      for (const [kind, line] of lines) text.append(Object.assign(document.createElement("p"), { className:kind, textContent:line })); return step; })); log.scrollTop = 0;
+  }
+  if (views.some(v => v.mouse)) views.find(v => v.mouse).tip();
+}
+function drawChart(T) {
+  const c = chart.canvas; if (!c || !c.width) return; const g = c.getContext("2d"), r = devicePixelRatio || 1, w = c.width, h = c.height, pad = 18 * r, left = 40 * r;
+  const runs = views.map(v => v.run), top = Math.max(...runs.map(x => x.burned[LAST])) * 1.08, X = t => left + (w - left - 6 * r) * t / LAST, Y = v => h - pad - (h - pad - 8 * r) * v / top;
+  g.clearRect(0, 0, w, h); g.font = `${11 * r}px "Segoe UI",sans-serif`; g.fillStyle = "#93a1b0"; g.strokeStyle = "#1F2733"; g.lineWidth = r; g.textBaseline = "middle";
+  const step = top > 1500 ? 1000 : top > 600 ? 500 : 200; g.textAlign = "right"; for (let v = 0; v < top; v += step) { g.beginPath(); g.moveTo(left, Y(v)); g.lineTo(w, Y(v)); g.stroke(); g.fillText(v, left - 6 * r, Y(v)); }
+  g.textAlign = "center"; for (let q = 0; q <= 10; q += 2) g.fillText(q + " h", Math.min(w - 12 * r, X(q * 6)), h - 6 * r);
+  if (S.wind === "B") { g.setLineDash([4 * r, 4 * r]); g.strokeStyle = "#93a1b0"; g.beginPath(); g.moveTo(X(20), 4 * r); g.lineTo(X(20), h - pad); g.stroke(); g.setLineDash([]); g.textAlign = "left"; g.fillText("wind shift", X(20) + 5 * r, 10 * r); }
+  runs.forEach((run, i) => { g.strokeStyle = g.fillStyle = i ? "#FF6B35" : "#8A94A6"; g.lineWidth = 2.5 * r; g.beginPath(); g.moveTo(X(0), Y(run.burned[0]));
+    for (let t = 1; t <= T; t++) g.lineTo(X(t), Y(run.burned[t])); g.lineTo(X(T), Y(between(run.burned, T))); g.stroke(); g.beginPath(); g.arc(X(T), Y(between(run.burned, T)), 4 * r, 0, 7); g.fill(); });
+}
+
+// ---- controls
+let dirty = true;
+function sync() {
+  $("play").className = S.playing ? "on" : ""; $("play").lastElementChild.textContent = S.playing ? "Pause" : "Play"; $("wind").setAttribute("aria-checked", S.wind === "B");
+  for (const b of $("speed").children) b.className = +b.dataset.v === S.speed ? "on" : "";
+  $("seed").value = S.seed; if ($("plan")) $("plan").value = S.plan; dirty = true;
+}
+function toggle() { if (!S.playing && S.t >= LAST) S.t = 0; S.playing = !S.playing; sync(); }
+function connect() {
+  $("play").onclick = toggle; $("wind").onclick = () => { S.wind = S.wind === "A" ? "B" : "A"; sync(); };
+  $("speed").onclick = e => { if (e.target.dataset.v) { S.speed = +e.target.dataset.v; sync(); } };
+  $("scrub").oninput = e => { S.playing = false; S.t = +e.target.value; sync(); };
+  $("seed").onchange = e => { S.seed = e.target.value; S.t = 0; sync(); }; if ($("plan")) $("plan").onchange = e => { S.plan = e.target.value; sync(); };
+  document.onkeydown = e => { if (e.code === "Space" && !/BUTTON|SELECT/.test(e.target.tagName)) { e.preventDefault(); toggle(); } };
+  window.onresize = () => { layout(); dirty = true; }; try { parent.addEventListener("resize", window.onresize); } catch (e) {}
+}
+let before = 0;
+function frame(now) {
+  const dt = Math.min(250, now - before); before = now;
+  if (S.playing) { S.t = Math.min(LAST, S.t + S.speed * dt / 1000); if (S.t >= LAST) { S.playing = false; sync(); } window.frames_drawn = (window.frames_drawn || 0) + 1; }
+  if (S.playing || dirty) { dirty = false; for (const v of views) v.draw(S.t, now); texts(S.t); drawChart(S.t); }
+  requestAnimationFrame(frame);
+}
+(async () => {
+  terrain.src = DATA.terrain; await Promise.all([terrain.decode(), ...Object.values(DATA.runs).map(unpack)]);
+  build(); connect(); sync(); texts(S.t); layout(); layout(); window.ready = true; window.player = S; window.views = views; requestAnimationFrame(frame);
+})();
+</script></body></html>

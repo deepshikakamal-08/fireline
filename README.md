@@ -9,7 +9,7 @@ it burns **42-57% less area on average** than sending every unit to the nearest 
 (**"The Blackout"**), a particle filter rebuilds it from late, noisy sensors. Everything runs offline on a normal laptop
 without a GPU.
 
-![Mission Control: map with units, fire, forecast lines and the decision log](docs/screenshots/mission_control.jpg)
+![Mission Control: map with crews, fire, forecast lines and the decision log](docs/screenshots/mission_control.jpg)
 
 ## Set it up (Windows)
 
@@ -40,14 +40,15 @@ fireline\data\official\
 venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-It opens at http://localhost:8501. The fires were recorded before (`data/replays/`), so playback never waits.
+It opens at http://localhost:8501. The fires were recorded before (`data/replays/`), and the browser
+plays them by itself (`ui/player.html`), so playback is smooth and never waits for Python.
 
 | Tab | What it shows |
 |---|---|
-| Mission Control | One fire step by step: map, units, 30/60-minute forecast, decision log |
-| Strategy Race | Baseline and hybrid on the same fire, side by side, and the 40-fire result |
-| 3D Terrain | The fire on the real hills |
-| Blackout | Raw sensors, our reconstruction, the truth |
+| Mission Control | One fire, played smoothly: map, crews, 30/60-minute forecast, key numbers, decision log in plain words |
+| Strategy Race | Baseline and hybrid on the same fire, side by side, and the results of 40 test fires |
+| 3D Terrain | The same moment on the real hills; drag to turn |
+| Blackout | What sensors saw, what we estimate, the truth, and how often we are right |
 | Data & Model | Data cleaning, model scores, Adaption check |
 
 ## Run the tests
@@ -62,7 +63,7 @@ venv\Scripts\python.exe test_app.py
 ```
 
 - `test_blackout.py` scrambles all packets from the future and checks that no prediction changes.
-- `test_app.py` clicks through every tab with the internet blocked.
+- `test_app.py` checks that the browser gets exactly the recorded fires, and opens every tab with the internet blocked.
 
 ## Repeat our results
 

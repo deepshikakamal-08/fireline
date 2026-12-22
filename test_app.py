@@ -1,6 +1,11 @@
 """Clicks through the app without a browser and with the internet blocked. Any error stops the test.
 Run from the repo root (fireline folder)."""
+import base64
+import json
+import re
 import socket
+import zlib
+from pathlib import Path
 
 real_connect = socket.socket.connect
 
@@ -13,7 +18,12 @@ def local_only(self, address):
 
 socket.socket.connect = local_only
 
+import numpy as np
 from streamlit.testing.v1 import AppTest
+
+from ui import player
+
+REPLAYS = Path("data/replays")
 
 app = AppTest.from_file("app.py", default_timeout=90).run()
 state = app.session_state
@@ -34,48 +44,33 @@ def open_tab(name):
     check(f"tab {name}")
 
 
+def players():
+    return [f.proto.srcdoc for f in app.get("iframe")]
+
+
+# ---- the browser player gets exactly what the simulator recorded
+data = json.loads(player.pack_all(REPLAYS, [200, 201, 202]))
+for name, packed in data["runs"].items():
+    with np.load(REPLAYS / f"{name}.npz") as f:
+        run = dict(f)
+    maps = np.frombuffer(zlib.decompress(base64.b64decode(packed["maps"])), np.uint8).reshape(-1, 64, 64)
+    assert (player.unpack_cells(*maps[:3], 61) == run["fire"]).all(), f"{name}: the fire is not the same"
+    assert (maps[3:].reshape(61, 2, 64, 64) == run["forecast"]).all(), f"{name}: the forecast is not the same"
+    assert packed["burned"] == run["burned"].tolist() and packed["x"] == run["x"].tolist()
+    text = " ".join(line for _, lines in packed["log"] for _, line in lines)
+    assert ("wind shifts" in text) == ("_B_" in name), "the wind shift must be in the decision log"
+    assert not re.search(r"C\d{4}|T\+|ETA", text), "the log must use plain words"
+    print(f"replay {name}: {packed['burned'][-1]:,} ha ✔", flush=True)
+assert len({tuple(p["burned"]) for p in data["runs"].values()}) == 12          # twelve really different replays
+
+# ---- every tab opens
 check("Mission Control loads")
-app.button(key="one_step").click().run()
-assert state.step == 1 and "T+10 min" in page()
-app.button(key="play").click().run()
-state["last_tick"] = 0.0                              # pretend the timer has passed
-app.run()
-assert state.playing and state.step == 2
-app.button(key="play").click().run()
-assert not state.playing
-app.button(key="again").click().run()
-assert state.step == 0
-check("Step, Play, Pause, Restart")
-
-app.select_slider(key="speed").set_value("8x").run()
-app.slider(key="step").set_value(58).run()
-app.button(key="play").click().run()
-state["last_tick"] = 0.0
-app.run()
-assert state.step == 60 and not state.playing         # stops by itself at the end
-check("Speed 8x stops at the end")
-
-endings = set()
-for seed in (200, 201, 202):
-    for strategy in ("Baseline", "Hybrid"):
-        for shifted in (False, True):
-            app.selectbox(key="seed").set_value(seed).run()
-            app.selectbox(key="strategy").set_value(strategy).run()
-            app.toggle(key="shifted").set_value(shifted).run()
-            app.slider(key="step").set_value(60).run()
-            assert ("wind shifts" in page()) == shifted, "the wind shift must be in the decision log"
-            endings.add(page().split("<strong>")[1].split("<")[0])
-            check(f"fire {seed}, {strategy}, wind shift {shifted}: {page().split('<strong>')[1].split('<')[0]}")
-assert len(endings) == 12                             # twelve really different replays
-
-for tab in ("Strategy Race", "3D Terrain"):
-    open_tab(tab)
-    assert state.seed == 202 and state.shifted and state.step == 60       # choices survive the tab change
-    for shifted in (False, True):
-        app.toggle(key="shifted").set_value(shifted).run()
-        for step in (0, 20, 60):
-            app.slider(key="step").set_value(step).run()
-        check(f"{tab}, wind shift {shifted}")
+html = players()[0]
+assert "__DATA__" not in html and not re.search(r"""(src|href)=["']http""", html), "the player must work offline"
+open_tab("Strategy Race")
+assert 'MODE = "race"' in players()[0]
+open_tab("3D Terrain")
+assert 'MODE = "hills"' in players()[0]
 
 open_tab("Blackout")
 for scenario in ("CAL01", "BLIND01", "BLIND02"):
@@ -83,9 +78,8 @@ for scenario in ("CAL01", "BLIND01", "BLIND02"):
         state["scenario"], state["checkpoint"] = scenario, step
         app.run()
         check(f"Blackout {scenario} step {step}")
-        assert ("only the organisers know" in " ".join(i.value for i in app.info)) == (scenario != "CAL01")
+        assert ("only the organisers know" in page()) == (scenario != "CAL01")
 
 open_tab("Data & Model")
 open_tab("Mission Control")
-assert state.seed == 202
 print("App test passed, without internet ✔")

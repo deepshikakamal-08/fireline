@@ -7,12 +7,16 @@ gatherUsageStats = false
 address = "localhost"
 showEmailPrompt = false
 
+# Orange is only for fire, our plan and the main button (ui/style.css), so normal controls are light grey
 [theme]
 base = "dark"
-primaryColor = "#FF6B35"
-backgroundColor = "#0b0f14"
-secondaryBackgroundColor = "#12171e"
-textColor = "#e8edf2"
+primaryColor = "#E8EDF2"
+backgroundColor = "#0B0E13"
+secondaryBackgroundColor = "#121821"
+textColor = "#E8EDF2"
+borderColor = "#1F2733"
+font = "'Segoe UI', system-ui, sans-serif"
+headingFont = "'Segoe UI', system-ui, sans-serif"
 
 [client]
 toolbarMode = "minimal"

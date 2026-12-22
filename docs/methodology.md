@@ -93,8 +93,8 @@ The true fire is hidden. Heat readings are late, noisy and contradict each other
   fifth, five times. We kept only what was chosen in all five rounds and also won on five new random seeds.
 - **No future data.** At checkpoint c only packets with `available_step <= c` exist for the filter. `test_blackout.py`
   replaces every later packet with random numbers and checks that the prediction stays exactly the same.
-- **Official criteria:** burned area, containment time (first step with zero burning cells, contained fires only) and the
-  path length walked by all units, on the same 40 fires. [Result](results/official_metrics.md)
+- **Official criteria:** burned area (mean, median, worst 10%), containment time (first step with zero burning cells, contained fires only) and the
+  path length walked by all units, on the same 40 fires. [Result](results/full_metrics.md)
 - **Simple rivals.** The filter is compared with the latest sensor reading and with the engine without sensors.
 - **Scores:** Brier (are the chances truthful?), AUC (are the right cells on top?), log loss, and expected against true
   number of cells.

@@ -68,7 +68,7 @@ What the official files do not explain and what we decided. Then: what does not 
   hours. The hybrid does not contain fires faster than the baseline.
 - **The units walk further.** In the 3x3 case all units together walk about 10 km more per fire (52 against 42 km, 51
   against 40 km). With full capacity the difference (about 2 km) is not certain.
-  [Details](results/official_metrics.md)
+  [Details](results/full_metrics.md)
 - **Containment time is hard to compare.** It exists only for contained fires, and a strategy that also contains difficult
   fires looks slower. On fires that both contained (full capacity), the hybrid took 49 and 9 minutes longer on average;
   neither difference is certain.

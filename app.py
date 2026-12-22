@@ -209,7 +209,7 @@ def strategy_race():
         plot(charts.bars(cases, {n: ([int(v.split("(")[1].rstrip("%)")) / 100 for v in d.Contained], None, c)
                                  for n, (d, c) in parts.items()}, "Share of fires", percent=True), "contained_40")
     title("All official criteria, mean ± std")
-    st.dataframe(get_tables(RESULTS / "official_metrics.md")[0], hide_index=True, width="stretch")
+    st.dataframe(get_tables(RESULTS / "full_metrics.md")[0], hide_index=True, width="stretch")
     st.caption("The hybrid burns less on average in all four cases, but not in every single fire. It does **not** contain "
                "fires faster, and its units walk further: about 10 km more with the 3x3 area. Containment time counts "
                "contained fires only. Its switching point (15 burning cells) was chosen on other fires. The rules do not say "

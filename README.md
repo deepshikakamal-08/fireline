@@ -75,30 +75,37 @@ New results go to `outputs/`. The versions we report are in [docs/results/](docs
 | `ml\compare_importance.py` | Which inputs matter most | 35 s |
 | `experiments\validate_cal01.py` | Engine against the official fire CAL01 | 20 s |
 | `experiments\test_hybrid.py` | **Main result:** strategies on 40 fires, both wind cases | 3 min |
-| `experiments\compare.py --official` | Burned area, containment time and distance on the same 40 fires | 2 min |
+| `experiments\compare.py --official` | **All official criteria** on the same 40 fires | 2 min |
 | `-m blackout.run` | **Blackout predictions** (`outputs/blackout_predictions.csv`) and scores | 3.5 min |
 | `-m blackout.improve` | Held-out test behind the filter improvement | 20 min |
 | `scripts\precompute_replays.py` | Record the fires for the app again | 1-2 min |
 
-*On our laptop (12 threads, no GPU). We ran all commands except `compare.py --official` and the last two in a new folder with a new venv: every result came out identical, including all 640 strategy runs and the blind predictions.
+*On our laptop (12 threads, no GPU).
 
 ## Results
 
-**Hybrid against baseline**, 40 test fires per row, mean ± standard deviation ([details](docs/results/hybrid_results.md)):
+**Hybrid against baseline**: the same 40 fires for both, 10 hours ([all numbers](docs/results/full_metrics.md)).
 
-| Cells a unit may treat | Wind | Baseline burned | Hybrid burned | Less area | Hybrid better in | Contained in 10 h |
-|---|---|---|---|---|---|---|
-| 3x3 area | official | 1495 ± 577 ha | **745 ± 400 ha** | **50%** | 38 of 40 | 5% → 5% |
-| 3x3 area | shifts to north | 1795 ± 689 ha | **763 ± 545 ha** | **57%** | 37 of 40 | 5% → 12% |
-| full capacity | official | 474 ± 590 ha | **273 ± 312 ha** | **42%** | 19 of 40 | 57% → 62% |
-| full capacity | shifts to north | 340 ± 573 ha | **188 ± 261 ha** | **45%** | 16 of 40 | 78% → 80% |
+| Cells a unit may treat ¹ | Wind | Mean burned area | Worst 10% of fires ² | Hybrid better / same / worse |
+|---|---|---|---|---|
+| 3x3 area | official | **-50%** (1495 ± 577 → 745 ± 400 ha) | **-34%** (2138 → 1407 ha) | 38 / 1 / 1 fires |
+| 3x3 area | shifts to north | **-57%** (1795 ± 689 → 763 ± 545 ha) | **-37%** (2543 → 1595 ha) | 37 / 1 / 2 fires |
+| full capacity | official | **-42%** (474 ± 590 → 273 ± 312 ha) | **-43%** (1246 → 705 ha) | 19 / 6 / 15 fires |
+| full capacity | shifts to north | **-45%** (340 ± 573 → 188 ± 261 ha) | **-59%** (1285 → 527 ha) | 16 / 6 / 18 fires |
 
-The rules do not say how many cells around it a unit may treat, so we tested both readings. With full capacity the hybrid
-is *not* better in most single fires: it wins on average because it avoids very big ones. In the last row the
-difference is not statistically certain (-312 to +7 ha).
+¹ The rules do not say how many cells around it a unit may treat, so we tested both readings.
 
-**Containment time and travel distance**, same 40 fires, mean ± standard deviation, baseline → hybrid
-([details](docs/results/official_metrics.md)):
+² 90th percentile: one fire in ten burns more than this.
+
+**Be careful with the full capacity rows.** There the hybrid is better in fewer than half of the fires, and the
+median fire is nearly the same (84 → 73 ha and 76 → 72 ha). It wins on average because it avoids very big fires. In the
+last row the mean difference is not statistically certain (-312 to +7 ha).
+
+**Adaptability: the wind turns to the north in the middle of the fire (minute 200).** With the 3x3 area this makes the
+baseline burn 20% more (1495 → 1795 ha), but the hybrid only 2% more (745 → 763 ha). The hybrid makes a new forecast
+when the wind changes; we did not test how much this step alone helps. With full capacity both burn less after the shift, and the hybrid stays 45% below the baseline on average.
+
+**Containment time and travel distance**, baseline → hybrid, mean ± standard deviation:
 
 | Cells a unit may treat | Wind | Contained | Containment time* | Distance, all units | Distance per deployment |
 |---|---|---|---|---|---|
@@ -134,6 +141,19 @@ faster. We did not tune anything for these numbers.
 AUC: 0.5 = guessing, 1 = perfect. Late in the fire the filter still expects too few burning cells (275 of 398 at step 66).
 
 Our predictions for the blind fires: [blackout_predictions.csv](docs/results/blackout_predictions.csv).
+
+## Reproducibility & validation
+
+- **Fresh clone checked.** We followed the steps above in a new folder with a new venv: all four tests passed and the app
+  started.
+- **Results rebuild from the raw data.** In a new folder we built 10 result files again: 9 of 10 were identical, including
+  the blind predictions and every single run of the 40-fire test. The tenth, `blackout_results.md`, had the same numbers
+  plus one new table that we had just added. We did not rebuild the tuning files, the containment
+  test and the older `comparison` files this way.
+- **Held-out tuning.** The hybrid was tuned on 12 other fires (seeds 1000-1011), never on the 40 test fires. The filter
+  improvement was chosen by leaving one CAL01 checkpoint out at a time.
+- **Same seeds for all strategies.** Every strategy meets the same fires with the same luck.
+- **No future data.** `test_blackout.py` scrambles every packet from the future; the predictions do not change.
 
 ## How it works, and what to be careful with
 

@@ -34,6 +34,7 @@ Every technical term we use, in one simple sentence. For judges without a techni
 | Containment | The moment when nothing burns any more. |
 | Baseline | The simple plan we compare with: every team runs to the nearest flames. |
 | Hybrid | Our plan: attack a small fire directly, build firebreaks ahead of a big one. |
+| Teamwork | Our newest plan: the hybrid with teams closer together, so their firebreaks join into one line. |
 | Tobler's hiking function | A well-known rule for how much slower people walk on steep ground. |
 | A* ("A star") | A method to find the fastest safe route, like the navigation in a phone. |
 | Assignment problem | Sharing out jobs so that each team gets the one that suits it best. |

@@ -5,7 +5,8 @@
 Fireline predicts how a forest fire spreads over real terrain and wind, and plans where six firefighting units should
 go. A machine learning model, trained on the official fire history, gives the chance that fire jumps from one cell to
 the next. Our **hybrid strategy** attacks a small fire directly and cuts firebreaks ahead of a big one. On 40 test fires
-it burns **42-57% less area on average** than sending every unit to the nearest flames. When the true fire is hidden
+it burns **42-57% less area on average** than sending every unit to the nearest flames. Our newest plan, **teamwork** (crews
+side by side), burns **61-73% less** on the same fires; the app plays the hybrid. When the true fire is hidden
 (**"The Blackout"**), a particle filter rebuilds it from late, noisy sensors. Everything runs offline on a normal laptop
 without a GPU.
 
@@ -169,7 +170,8 @@ Our predictions for the blind fires: [blackout_predictions.csv](docs/results/bla
   the blind predictions and every single run of the 40-fire test. The tenth, `blackout_results.md`, had the same numbers
   plus one new table that we had just added. We did not rebuild the tuning files, the containment
   test and the older `comparison` files this way.
-- **Held-out tuning.** The hybrid was tuned on 12 other fires (seeds 1000-1011), never on the 40 test fires. The filter
+- **Held-out tuning.** The hybrid was tuned on 12 other fires (seeds 1000-1011), never on the 40 test fires.
+  The spacing of the teamwork plan was chosen on the same 12 fires. The filter
   improvement was chosen by leaving one CAL01 checkpoint out at a time.
 - **Same seeds for all strategies.** Every strategy meets the same fires with the same luck.
 - **No future data.** `test_blackout.py` scrambles every packet from the future; the predictions do not change.

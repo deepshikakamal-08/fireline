@@ -29,6 +29,21 @@ than half of the single fires. The average gain with full capacity and wind shif
 | The same, hybrid | +2% (745 → 763 ha) | [README.md](../../README.md) |
 | Hybrid switches to firebreaks above | 15 burning cells | [hybrid_results.md](../results/hybrid_results.md) |
 
+## Newest plan: teamwork (crews side by side) against the baseline
+
+The same 40 test fires. Source of this section: [teamwork_results.md](../results/teamwork_results.md). The app plays the hybrid.
+
+| Number | Small area, official wind | Small area, wind shift | Full capacity, official wind | Full capacity, wind shift |
+|---|---|---|---|---|
+| **Average burned area, less** | 61% | 73% | 64% | 66% |
+| Average burned area (ha) | 1495 → 578 | 1795 → 486 | 474 → 171 | 340 → 117 |
+| Fires fully stopped, of 40 | 2 → 10 | 2 → 14 | 23 → 36 | 31 → 38 |
+| Minutes until out, 600 if never | 575 → 553 | 575 → 516 | 357 → 283 | 298 → 227 |
+| Distance, all units (km) | 41.6 → 52.3 | 40.0 → 48.4 | 37.0 → 35.1 | 34.1 → 31.5 |
+
+**Always say with it:** it stops more fires. The minutes count a fire that never goes out as 600; the hybrid table above counts
+stopped fires only, so do not compare the two. With the small area the units still walk further than the baseline.
+
 ## Finding the fire in the Blackout
 
 Average of 5 checkpoints on CAL01. 0.5 = guessing, 1 = perfect.

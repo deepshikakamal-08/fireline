@@ -19,9 +19,11 @@ def local_only(self, address):
 socket.socket.connect = local_only
 
 import numpy as np
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from ui import player
+from data import load_data
+from ui import player, screens
 
 REPLAYS = Path("data/replays")
 
@@ -82,4 +84,13 @@ for scenario in ("CAL01", "BLIND01", "BLIND02"):
 
 open_tab("Data & Model")
 open_tab("Mission Control")
+# ---- without data/official/ (in the cloud) the saved screens show exactly the same
+live = {(sc, c): screens.blackout(sc, c) for sc in screens.SCENARIOS for c in (18, 30, 42, 54, 66)} if load_data.available() else {}
+ground = screens.ground()
+load_data.available = lambda: False
+assert screens.ground() == ground and all(screens.blackout(*k) == v for k, v in live.items()), "run: python -m ui.screens"
+st.cache_data.clear()
+for tab in ("Mission Control", "Strategy Race", "3D Terrain", "Blackout", "Data & Model"):
+    open_tab(tab)
+    assert "showing precomputed results" in page()
 print("App test passed, without internet ✔")

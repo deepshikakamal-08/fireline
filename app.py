@@ -13,16 +13,12 @@ import numpy as np
 import streamlit as st
 import streamlit.components.v1 as components
 
+from blackout.packets import CHECKPOINTS
 from data import load_data
+from ui import charts, player, screens
+from ui.charts import BASELINE, BURNT, EMPTY, FIRE, FOREST, HEAT, HYBRID, ROCK
 
 st.set_page_config(page_title="FIRELINE", layout="wide")
-if not load_data.available():
-    st.error("The official data is missing. Unzip it into data/official/ and start the app again.")
-    st.stop()
-
-from blackout.packets import CHECKPOINTS, arrived, thermal, truth
-from ui import charts, player
-from ui.charts import BASELINE, BURNT, EMPTY, FIRE, FOREST, HEAT, HYBRID, ROCK
 
 ROOT = Path(__file__).resolve().parent
 REPLAYS, RESULTS, SCREENSHOTS = ROOT / "data" / "replays", ROOT / "docs" / "results", ROOT / "docs" / "screenshots"
@@ -40,22 +36,7 @@ def get_fires():
 
 @st.cache_data(show_spinner=False)
 def get_blackout(scenario, cutoff):
-    """One moment: the pictures and the counts for the texts under them."""
-    with np.load(REPLAYS / "blackout.npz") as f:
-        maps = dict(zip(QUESTIONS, f[f"{scenario}_{cutoff}"].astype(float)))
-    d = arrived(thermal(scenario), cutoff).sort_values(["event_step", "available_step"], kind="stable")
-    last = d.drop_duplicates("cell_id", keep="last")
-    heat = np.full((64, 64), np.nan)
-    heat[last.row, last.col] = last.heat
-    now, touched = maps["burning_now"], maps["affected_now"]
-    pictures = {"sensors": charts.heat_picture(heat),
-                "estimate": charts.fire_picture(now, np.clip((touched - now) / np.maximum(1 - now, 1e-6), 0, 1))}
-    counts = {"readings": len(d), "now": now.sum(), "touched": touched.sum()}
-    if scenario == "CAL01":                              # only here the true fire is known
-        on, all_ = truth()[cutoff]["burning_now"], truth()[cutoff]["affected_now"]
-        pictures["truth"] = charts.fire_picture(on, all_ - on)
-        counts |= {"true_now": on.sum(), "true_touched": all_.sum()}
-    return pictures, counts
+    return screens.blackout(scenario, cutoff)
 
 
 @st.cache_data(show_spinner=False)
@@ -134,7 +115,7 @@ def blackout():
     what("finding a hidden fire when the sensors are late, noisy and contradict each other. We simulate many possible fires "
          "and trust the ones that match the readings.")
     c1, c2 = st.columns([1, 1.6])
-    scenario = c1.segmented_control("Official fire", ["CAL01", "BLIND01", "BLIND02"], default="CAL01", key="scenario",
+    scenario = c1.segmented_control("Official fire", screens.SCENARIOS, default="CAL01", key="scenario",
                                     required=True, label_visibility="collapsed")
     cutoff = c2.segmented_control("Moment", CHECKPOINTS, default=CHECKPOINTS[-1], key="checkpoint", required=True,
                                   format_func=lambda c: f"Hour {c // 6}:{c % 6}0", label_visibility="collapsed")
@@ -226,8 +207,9 @@ def data_and_model():
 TABS = {"Mission Control": mission_control, "Strategy Race": strategy_race, "3D Terrain": terrain,
         "Blackout": blackout, "Data & Model": data_and_model}
 
+note = "works offline" if load_data.available() else "showing precomputed results"
 html(f"<style>{(ROOT / 'ui' / 'style.css').read_text(encoding='utf-8')}</style>"
-     "<div class='brand'><b>FIRELINE</b><span>Team Zero Downtime · works offline</span></div>")
+     f"<div class='brand'><b>FIRELINE</b><span>Team Zero Downtime · {note}</span></div>")
 for tab, draw in zip(st.tabs(list(TABS), key="tab", on_change="rerun"), TABS.values()):
     if tab.open:                                        # only the open tab is drawn
         with tab:

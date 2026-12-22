@@ -8,10 +8,8 @@ import zlib
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
-from data.load_data import load_official
-from ui.charts import jpeg, terrain_picture
+from ui.screens import ground
 from ui.words import compass, sentences
 
 NEVER = 255
@@ -47,14 +45,10 @@ def pack_replay(path):
 
 def pack_all(folder, seeds):
     """Everything the player needs, as JSON text: 12 fires, the terrain picture, and fuel and slope for the tooltip."""
-    ground = load_official()["terrain"]
-    facts = np.concatenate([(ground["vegetation"] * 100).round().ravel(), ground["slope"].round().ravel(),
-                            (~ground["burnable"]).ravel()]).astype(np.uint8)
-    hills = np.asarray(Image.fromarray(ground["elevation"].astype(np.float32)).resize((128, 128), Image.BICUBIC))
     runs = {f"{plan}_{wind}_{seed}": pack_replay(Path(folder) / f"{plan}_{wind}_{seed}.npz")
             for plan in ("baseline", "hybrid") for wind in "AB" for seed in seeds}
-    return json.dumps({"runs": runs, "seeds": seeds, "terrain": jpeg(terrain_picture()),
-                       "facts": b64(facts.tobytes()), "hills": hills.round().astype(int).ravel().tolist()}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return json.dumps({"runs": runs, "seeds": seeds, **ground()}, ensure_ascii=False,
+                      separators=(",", ":")).replace("</", "<\\/")
 
 
 def page(data, mode):

@@ -14,9 +14,15 @@ target cell, distance, and whether the target caught fire in the next 10 minutes
 
 We uploaded the raw file. Our own numbers below use the cleaned one: 12,000 rows, after removing 120 exact copies.
 
+![The uploaded fire history in Adaption's View tab](screenshots/adaption_data_view.png)
+*The uploaded table in Adaption (View tab).*
+
 ## 2. What Adaption found (Measure tab)
 
 Adaption profiled the data, and trained and validated a model across folds.
+
+![Adaption's Measure tab: 12,120 rows and two suggested charts](screenshots/adaption_measure.png)
+*The Measure tab: 12,120 rows, and the top of the two charts behind the findings below.*
 
 **Slope and wind work together.** Ignition is most frequent where steep uphill meets strong wind towards the
 cell, up to 62%. It is near zero downhill with the wind blowing away.

@@ -346,7 +346,9 @@ def data_and_model():
     if not pictures:
         st.info("No Adaption screenshots yet. Put them into docs/screenshots/ and they appear here.")
     with st.expander("How we used Adaption (full text)"):
-        st.markdown((ROOT / "docs" / "adaption_usage.md").read_text(encoding="utf-8").split("## Where the numbers")[0])
+        text = (ROOT / "docs" / "adaption_usage.md").read_text(encoding="utf-8").split("## Where the numbers")[0]
+        # the pictures are already shown above, and local image links do not work inside the app
+        st.markdown("\n".join(line for line in text.splitlines() if not line.startswith(("![", "*The "))))
 
 
 # ---------------------------------------------------------------- page

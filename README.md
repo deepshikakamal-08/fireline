@@ -174,7 +174,7 @@ Our predictions for the blind fires: [blackout_predictions.csv](docs/results/bla
 
 - **Python 3.12, NumPy, pandas, SciPy**: simulation, data, route planning
 - **scikit-learn, XGBoost**: fire spread models
-- **Streamlit, Plotly**: the app. Matplotlib and Pillow: pictures
+- **Streamlit**: the app. Its maps are drawn in the browser with plain JavaScript. Matplotlib and Pillow: pictures
 - **Adaption AI**: independent check of the fire history, not needed to run Fireline
   ([how we used it](docs/adaption_usage.md))
 - **Claude Code**: AI coding assistant, used for writing code, tests and documentation

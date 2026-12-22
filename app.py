@@ -107,7 +107,8 @@ def strategy_race():
     table, less, both = get_tables("full_metrics.md")[:3]
     case = [{"3x3 only": "3x3 cells per job", "up to full capacity": "Full capacity per job"}[a] + ", "
             + {"A": "official wind", "B": "wind shift"}[w] for a, w in zip(less["Area rule"], less.Wind)]
-    html("<h2>Not just this fire: 40 test fires</h2>")
+    fires = less["Hybrid better"].astype(int) + less.Same.astype(int) + less["Baseline better"].astype(int)
+    html(f"<h2>Not just this fire: {fires[0]} test fires</h2>")
     cards([(c, f"{r['Mean']} less", f"burned on average. Worst fires: {r['Worst 10%']} less.<br>Better in {r['Hybrid better']} "
             f"fires, worse in {r['Baseline better']}, same in {r['Same']}.") for c, (_, r) in zip(case, less.iterrows())], 4)
 
@@ -138,6 +139,11 @@ def blackout():
     cutoff = c2.segmented_control("Moment", CHECKPOINTS, default=CHECKPOINTS[-1], key="checkpoint", required=True,
                                   format_func=lambda c: f"Hour {c // 6}:{c % 6}0", label_visibility="collapsed")
     pictures, n = get_blackout(scenario, cutoff)
+    tables = get_tables("blackout_results.md")[:len(QUESTIONS)]
+    one_run = ""
+    if scenario == "CAL01":                              # show the published numbers: averages of several runs
+        n["now"], n["touched"] = (float(t.set_index("Checkpoint")["Expected by filter"][str(cutoff)]) for t in tables[:2])
+        one_run = " Average of 5 runs; the map shows one."
     colours = charts.legend((FIRE, "Fire now"), (BURNT, "Burnt"), (FOREST, "Forest, grass"), (ROCK, "Rock"))
     if "truth" in pictures:
         right = (f"<img src='{pictures['truth']}' alt='The true fire'>{colours}"
@@ -150,10 +156,9 @@ def blackout():
          f"{charts.legend((HEAT[-1], 'Hot reading'), (HEAT[0], 'Cold reading'), (EMPTY, 'Never measured'))}"
          f"<em>Latest of {n['readings']:,} readings that had arrived. Later ones are never used.</em></div>"
          f"<div class='card'><h3>What we estimate</h3><img src='{pictures['estimate']}' alt='Our estimate'>{colours}"
-         f"<em>About {n['now']:,.0f} cells on fire, {n['touched']:,.0f} burning or burnt. Mixed colours = not sure.</em></div>"
+         f"<em>About {n['now']:,.0f} cells on fire, {n['touched']:,.0f} burning or burnt.{one_run} Mixed colours = not sure.</em></div>"
          f"<div class='card'><h3>Truth</h3>{right}</div></div>")
 
-    tables = get_tables("blackout_results.md")[:len(QUESTIONS)]
     scores = [{k: number(t.iloc[-1][f"{k}: AUC"]) for k in ("filter", "engine only", "naive")} for t in tables]
     html(f"<h2>We tell a burning place from a safe one {scores[0]['filter']:.0%} of the time. "
          f"The latest reading alone: {scores[0]['naive']:.0%}.</h2>")
@@ -162,13 +167,13 @@ def blackout():
         f"<div class='card'><small>{q}</small>" + charts.bars([(names[k][0], s[k], f"{s[k]:.0%}", names[k][1]) for k in names])
         + "</div>" for q, s in zip(QUESTIONS.values(), scores)) + "</div>")
     st.caption("How often we rank a place where it is true above a place where it is not (the AUC score). 50% = guessing, "
-               "100% = perfect. Average of 5 moments of CAL01. We also learned the sensor errors on CAL01, so the blind fires may score lower.")
+               "100% = perfect. Average of the moments of CAL01. We also learned the sensor errors on CAL01, so the blind fires may score lower.")
 
 
 # ---------------------------------------------------------------- tab 5
 CLEANING = {"duplicate cell_ids": "Map cells listed twice", "fuel_density = -999": "Fake fuel values (-999)",
             "elevation in feet": "Heights in feet, not metres", "wind speed in km/h": "Wind in km/h, not m/s",
-            "direction is 'wind from'": "Wind direction reversed", "exact duplicate rows": "Copied fire records"}
+            "direction is 'wind from'": "Wind direction converted to 'blowing towards'", "exact duplicate rows": "Copied fire records"}
 INPUTS = {"fuel_density": "Fuel", "wind_toward_target_ms": "Wind", "slope_deg": "Slope", "moisture": "Moisture",
           "distance_m": "Distance"}
 ADAPTION = {"adaption_heatmap": "Fire spreads most where a steep uphill meets strong wind.",
@@ -182,8 +187,12 @@ def data_and_model():
     html("<h2>Data cleaning: before and after</h2>")
     quality = get_tables("data_quality_report.md")[0].set_index("Issue")
     count = lambda text: f"{int(text.split()[0]):,}"
-    cards([(name, f"{count(quality.Before[k])} → {count(quality.After[k])}", f"{quality.Before[k].split()[1]}: {escape(quality['What we did'][k])}")
-           for k, name in CLEANING.items()], 3)
+    items = [(name, f"{count(quality.Before[k])} → {count(quality.After[k])}",
+              f"{quality.Before[k].split()[1]}: {escape(quality['What we did'][k])}") for k, name in CLEANING.items()]
+    k = "direction is 'wind from'"                       # not an error in the data: a conversion of every row
+    items[list(CLEANING).index(k)] = (CLEANING[k], f"{count(quality.Before[k])} rows", "The files say where the wind comes from. "
+                                      f"Our engine needs where it blows to, so we {escape(quality['What we did'][k])}.")
+    cards(items, 3)
 
     text = (RESULTS / "ml_results.md").read_text(encoding="utf-8")
     rows, fires = re.search(r"(\d+) official transitions from (\d+) fires", text).groups()

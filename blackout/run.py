@@ -12,7 +12,7 @@ import pandas as pd
 from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
 
 from blackout.filter import FIRST_SETTINGS, SETTINGS, predict
-from blackout.packets import CHECKPOINTS, N_BINS, arrived, sensor_model, thermal, truth, write_report
+from blackout.packets import CHECKPOINTS, arrived, sensor_model, thermal, truth, write_report
 from data.load_data import cell_to_rc
 from sim.engine import N, NEIGHBOURS, _views
 

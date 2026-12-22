@@ -8,7 +8,7 @@ tile picks its best particles using the readings around it (a "localised" partic
 """
 import numpy as np
 
-from blackout.packets import (BURNING, BURNT, UNTOUCHED, heat_bin, readings_at, sensor_model, thermal,
+from blackout.packets import (BURNING, BURNT, UNTOUCHED, heat_bin, readings_at, thermal,
                               weather, wind_maps)
 from data.load_data import load_official
 from sim.engine import BURN_STEPS, N, NEIGHBOURS, ignition_maps

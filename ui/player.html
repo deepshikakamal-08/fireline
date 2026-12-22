@@ -5,7 +5,7 @@
 :root { --accent:#FF6B35; --bg:#0B0E13; --panel:#121821; --line:#1F2733; --text:#E8EDF2; --dim:#93A1B0; --blue:#3B82F6; --map:440px; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums; overflow:hidden; }
-#what { margin:0 0 8px; height:20px; color:var(--dim); white-space:nowrap; } #what b { color:var(--text); font-weight:600; }
+#what { margin:0 0 8px; color:var(--dim); } #what b { color:var(--text); font-weight:600; }
 button, select { font:inherit; color:var(--text); background:var(--panel); border:1px solid var(--line); border-radius:10px; height:36px; cursor:pointer; }
 button:hover, select:hover { border-color:#3a4657; }
 :focus-visible { outline:2px solid var(--text); outline-offset:2px; }
@@ -46,7 +46,7 @@ aside { flex:1; min-width:0; display:flex; flex-direction:column; }
 #log p { margin:0 0 4px; } #log p:last-child { margin:0; } #log .hq { color:var(--text); font-weight:600; } #log .safety { color:#f2c14e; }
 .less { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin-bottom:16px; }
 .less strong { font-size:28px; line-height:1.3; font-weight:600; display:block; } .less em { font-style:normal; font-size:13px; color:var(--dim); }
-#chartbox { flex:1; min-height:120px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-direction:column; }
+#chartbox { flex:1; contain:size; min-height:120px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-direction:column; }
 #chart { flex:1; width:100%; min-height:0; }
 #legend { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:12px; color:var(--dim); font-size:13px; }
 #legend span { white-space:nowrap; display:flex; align-items:center; gap:6px; }
@@ -272,7 +272,7 @@ function build() {
 function layout() {                                     // maps as big as the screen allows, without scrolling
   let frame = null, room = 640;
   try { frame = window.frameElement; const page = frame.closest('[data-testid="stMain"]'); room = parent.innerHeight - frame.getBoundingClientRect().top - (page ? page.scrollTop : 0); } catch (e) {}
-  const W = document.documentElement.clientWidth, used = 28 + 48 + 12 + $("legend").offsetHeight + 16;      // caption, controls, legend, edge
+  const W = document.documentElement.clientWidth, used = $("what").offsetHeight + 8 + 48 + 12 + $("legend").offsetHeight + 16;      // caption, controls, legend, edge
   const widest = RACE ? (W - 32 - 264) / 2 : HILLS ? 2000 : W - 32 - 184 - 400;
   const other = used + (RACE ? 36 + 44 : 0);
   document.documentElement.style.setProperty("--map", Math.floor(Math.max(300, Math.min(widest, room - other))) + "px");

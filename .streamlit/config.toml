@@ -2,9 +2,7 @@
 [browser]
 gatherUsageStats = false
 
-# Only this computer can open the app, and Streamlit does not look up our internet address
 [server]
-address = "localhost"
 showEmailPrompt = false
 
 # Orange is only for fire, our plan and the main button (ui/style.css), so normal controls are light grey

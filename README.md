@@ -37,7 +37,7 @@ fireline\data\official\
 ## Run the app
 
 ```powershell
-venv\Scripts\python.exe -m streamlit run app.py
+venv\Scripts\python.exe -m streamlit run app.py --server.address localhost
 ```
 
 It opens at http://localhost:8501. The fires were recorded before (`data/replays/`), and the browser

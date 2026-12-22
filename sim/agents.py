@@ -348,7 +348,7 @@ def pick_firebreak_targets(state, arrival, max_targets):
         r, c = divmod(int(flat), N)
         if not front[r, c]:
             continue
-        if all(max(abs(r - a), abs(c - b)) >= MIN_SPACING for (a, b), _ in chosen):
+        if all(max(abs(r - a), abs(c - b)) >= state.get("spacing", MIN_SPACING) for (a, b), _ in chosen):
             chosen.append(((r, c), float(priority[r, c])))
             if len(chosen) == max_targets:
                 break
@@ -454,7 +454,17 @@ def hybrid_target(state, unit):
     return baseline_target(state, unit)                 # "nearest", or nothing left to share out
 
 
-STRATEGIES = {"baseline": baseline_target, "optimised": optimised_target, "hybrid": hybrid_target}
+TEAM_SPACING = 3        # chosen on the training fires 1000-1011, see docs/results/teamwork_results.md
+
+
+def teamwork_target(state, unit):
+    """The hybrid with crews working side by side: their 3x3 firebreaks join into one line without gaps."""
+    state["spacing"] = TEAM_SPACING
+    return hybrid_target(state, unit)
+
+
+STRATEGIES = {"baseline": baseline_target, "optimised": optimised_target, "hybrid": hybrid_target,
+              "teamwork": teamwork_target}
 
 
 def units_step(state, strategy):

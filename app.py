@@ -15,6 +15,7 @@ import streamlit.components.v1 as components
 
 from blackout.packets import CHECKPOINTS
 from data import load_data
+from sim.engine import BURNING
 from ui import charts, player, screens
 from ui.charts import BASELINE, BURNT, EMPTY, FIRE, FOREST, HEAT, HYBRID, ROCK
 
@@ -23,6 +24,7 @@ st.set_page_config(page_title="FIRELINE", layout="wide")
 ROOT = Path(__file__).resolve().parent
 REPLAYS, RESULTS, SCREENSHOTS = ROOT / "data" / "replays", ROOT / "docs" / "results", ROOT / "docs" / "screenshots"
 SEEDS = [200, 201, 202]
+WINDS = ["A: official weather", "B: official + shift to north at step 20"]       # as in experiments/compare.py
 QUESTIONS = {"burning_now": "What burns now?", "affected_now": "What has burned so far?",
              "new_affected_3": "Where will it burn in 30 min?", "new_affected_6": "Where will it burn in 60 min?"}
 
@@ -93,6 +95,17 @@ def strategy_race():
     cards([(c, f"{r['Mean']} less", f"burned on average. Worst fires: {r['Worst 10%']} less.<br>Better in {r['Hybrid better']} "
             f"fires, worse in {r['Baseline better']}, same in {r['Same']}.") for c, (_, r) in zip(case, less.iterrows())], 4)
 
+    html("<h2>Newest plan: crews side by side</h2>")
+    new = get_tables("teamwork_results.md")[0]
+    old, new = (new[new.Strategy == s].reset_index() for s in ("baseline", "teamwork"))
+    cards([(c, f"{1 - number(n['Burned area (ha)']) / number(o['Burned area (ha)']):.0%} less",
+            f"burned than nearest flames.<br>Contained: {n.Contained} fires (nearest flames: {o.Contained}).<br>"
+            f"Walked: {n['Total distance (km)']} km (nearest flames: {o['Total distance (km)']} km).")
+           for c, (_, n), (_, o) in zip(case, new.iterrows(), old.iterrows())], 4)
+    st.caption("The same plan, but firebreaks may be 3 cells apart, not 6, so they join into one line. Chosen on 12 other fires, then "
+               "run once on these 40. The maps above and the table below show the hybrid plan.")
+
+    html("<h2>All numbers of the hybrid plan</h2>")
     top, rows = max(number(v) for v in table["Burned area (ha)"]), ""
     for i, (_, r) in enumerate(table.iterrows()):
         name, colour = ("Our plan (hybrid)", HYBRID) if r.Strategy == "hybrid" else ("Nearest flames (baseline)", BASELINE)
@@ -105,12 +118,70 @@ def strategy_race():
     html("<table class='table'><tr><th>Test</th><th>Plan</th><th>Average burned area</th><th>Worst 10% burn more than</th>"
          f"<th>Fires contained</th><th>Time to contain</th><th>Walked by all crews</th></tr>{rows}</table>")
     further = [number(v.split(" (")[0].replace("+", "")) for v in both["Total distance (km)"]]
-    st.caption(f"The honest part: our plan does not contain fires faster, and its crews walk {min(further):.0f} to "
+    st.caption(f"The honest part: the hybrid plan does not contain fires faster, and its crews walk {min(further):.0f} to "
                f"{max(further):.0f} km more. Time to contain counts contained fires only. The rules do not say if a crew "
                "treats only its 3x3 cells or up to its full capacity, so we tested both.")
 
 
 # ---------------------------------------------------------------- tab 4
+@st.cache_data(show_spinner="The fire is burning ...", max_entries=50)
+def get_command(seed, wind, orders, step):
+    """The map and the numbers after `step` steps with the user's orders."""
+    from ui import command
+    state = command.play(seed, WINDS[wind == "B"], orders, step)
+    return command.picture(state), state["metrics"], int((state["fire"] == BURNING).sum())
+
+
+@st.cache_data(show_spinner=False)
+def get_recorded(plan, wind, seed):
+    with np.load(REPLAYS / f"{plan}_{wind}_{seed}.npz") as f:
+        return f["burned"], f["distance_km"]
+
+
+def you_command():
+    what("now you lead the six crews. Give each crew an order, let time pass, and try to burn less than our hybrid plan.")
+    if not load_data.available():
+        st.info("This tab runs the real simulator, and that needs the official data. The data is not public, so it works on our "
+                "laptop but not in this online version. All other tabs work here.")
+        return
+    from ui import command
+    c1, c2, _ = st.columns([1, 1, 2])
+    seed = c1.selectbox("Fire", SEEDS, index=1, key="my_fire")
+    wind = "B" if c2.selectbox("Wind", ["Official wind", "Turns north at hour 3:20"], key="my_wind") != "Official wind" else "A"
+    game = st.session_state.setdefault("game", {})
+    if game.get("fire") != (seed, wind):                 # another fire: start again
+        game.clear()
+        game |= {"fire": (seed, wind), "step": 0, "orders": ()}
+
+    left, right = st.columns([0.78, 1])
+    with right:
+        html("<h3>Your orders</h3>")
+        boxes = st.columns(2)
+        order = tuple(boxes[i % 2].selectbox(f"Crew {i + 1}: {skill}", command.ORDERS, key=f"crew{i + 1}")
+                      for i, skill in enumerate(command.crews()))
+        buttons = st.columns(3)
+        for button, name, steps in zip(buttons, ("Next 30 minutes", "Next 2 hours"), (3, 12)):
+            if button.button(name, width="stretch", disabled=game["step"] >= 60):
+                game["orders"] += ((game["step"], order),)
+                game["step"] = min(60, game["step"] + steps)
+                st.rerun()
+        if buttons[2].button("Start again", width="stretch"):
+            game.clear()
+            st.rerun()
+        step = game["step"]
+        picture, now, burning = get_command(seed, wind, game["orders"] or ((0, order),), step)
+        plan, nearest = (get_recorded(p, wind, seed) for p in ("hybrid", "baseline"))
+        cards([(f"You, hour {step // 6}:{step % 6}0", f"{now['burned_cells']:,} ha",
+                (f"{burning} cells burning" if burning else "Fire is out") + f"<br>{now['distance_m'] / 1000:.0f} km walked"),
+               *((name, f"{ha[step]:,} ha", f"at this hour<br>{km[step]:.0f} km walked")
+                 for name, (ha, km) in (("Our plan (hybrid)", plan), ("Nearest flames", nearest)))], 3)
+        st.caption("A crew walks, treats its 3x3 cells and then rests. New orders count from the next step. All three face the same fire.")
+    with left:
+        html(f"<img class='shot' src='{picture}' alt='The fire with your orders'>"
+             + charts.legend((FIRE, "Fire now"), (BURNT, "Burnt"), ("#3B82F6", "Firebreak"), (FOREST, "Forest, grass"), (ROCK, "Rock")))
+
+
+# ---------------------------------------------------------------- tab 5
 def blackout():
     what("finding a hidden fire when the sensors are late, noisy and contradict each other. We simulate many possible fires "
          "and trust the ones that match the readings.")
@@ -151,7 +222,7 @@ def blackout():
                "100% = perfect. Average of the moments of CAL01. We also learned the sensor errors on CAL01, so the blind fires may score lower.")
 
 
-# ---------------------------------------------------------------- tab 5
+# ---------------------------------------------------------------- tab 6
 CLEANING = {"duplicate cell_ids": "Map cells listed twice", "fuel_density = -999": "Fake fuel values (-999)",
             "elevation in feet": "Heights in feet, not metres", "wind speed in km/h": "Wind in km/h, not m/s",
             "direction is 'wind from'": "Wind direction converted to 'blowing towards'", "exact duplicate rows": "Copied fire records"}
@@ -204,7 +275,7 @@ def data_and_model():
 
 
 # ---------------------------------------------------------------- page
-TABS = {"Mission Control": mission_control, "Strategy Race": strategy_race, "3D Terrain": terrain,
+TABS = {"Mission Control": mission_control, "Strategy Race": strategy_race, "3D Terrain": terrain, "You Command": you_command,
         "Blackout": blackout, "Data & Model": data_and_model}
 
 note = "works offline" if load_data.available() else "showing precomputed results"

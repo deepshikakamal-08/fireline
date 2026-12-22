@@ -8,6 +8,7 @@ Copies of the result files from `outputs/` (new runs are written there; that fol
 |---|---|
 | [hybrid_results.md](hybrid_results.md), [picture](hybrid_results.png) | **Main result:** baseline, firebreaks only and hybrid on 40 test fires |
 | [full_metrics.md](full_metrics.md), [all runs](full_metrics.csv) | **Official criteria:** burned area (mean, median, worst 10%), containment time, travel distance |
+| [teamwork_results.md](teamwork_results.md), [all runs](teamwork_runs.csv) | **Newest plan:** crews side by side, on the same 40 fires |
 | [hybrid_runs.csv](hybrid_runs.csv) | Every single run behind it |
 | [hybrid_tuning.md](hybrid_tuning.md) | How the limit of 15 burning cells was chosen, on other fires |
 

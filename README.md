@@ -48,6 +48,7 @@ plays them by itself (`ui/player.html`), so playback is smooth and never waits f
 | Mission Control | One fire, played smoothly: map, crews, 30/60-minute forecast, key numbers, decision log in plain words |
 | Strategy Race | Baseline and hybrid on the same fire, side by side, and the results of 40 test fires |
 | 3D Terrain | The same moment on the real hills; drag to turn |
+| You Command | Give the six crews your own orders and try to beat our plan (needs the official data) |
 | Blackout | What sensors saw, what we estimate, the truth, and how often we are right |
 | Data & Model | Data cleaning, model scores, Adaption check |
 
@@ -77,6 +78,7 @@ New results go to `outputs/`. The versions we report are in [docs/results/](docs
 | `experiments\validate_cal01.py` | Engine against the official fire CAL01 | 20 s |
 | `experiments\test_hybrid.py` | **Main result:** strategies on 40 fires, both wind cases | 3 min |
 | `experiments\compare.py --official` | **All official criteria** on the same 40 fires | 2 min |
+| `experiments\teamwork.py` | Newest plan: crews side by side, same 40 fires | 1.5 min |
 | `-m blackout.run` | **Blackout predictions** (`outputs/blackout_predictions.csv`) and scores | 3.5 min |
 | `-m blackout.improve` | Held-out test behind the filter improvement | 20 min |
 | `scripts\precompute_replays.py` | Record the fires for the app again | 1-2 min |
@@ -120,6 +122,22 @@ when the wind changes; we did not test how much this step alone helps. With full
 **The hybrid is not better on these two criteria.** With the 3x3 area its units walk about 10 km (26%) more: that is the
 price of the smaller burned area. With full capacity the difference in distance is not certain. It does not contain fires
 faster. We did not tune anything for these numbers.
+
+### Newest plan: crews side by side ("teamwork")
+
+The hybrid with one change: crews may cut firebreaks 3 cells apart, not 6, so the pieces join into one line. Chosen on 12 other
+fires, then run once on the same 40 test fires ([details](docs/results/teamwork_results.md)). Baseline → teamwork:
+
+| Cells a unit may treat | Wind | Mean burned area | Contained | Time until out* | Distance, all units |
+|---|---|---|---|---|---|
+| 3x3 area | official | **-61%** (1495 → 578 ha) | 2 → 10 of 40 | 575 → 553 min | 41.6 → 52.3 km |
+| 3x3 area | shifts to north | **-73%** (1795 → 486 ha) | 2 → 14 of 40 | 575 → 516 min | 40.0 → 48.4 km |
+| full capacity | official | **-64%** (474 → 171 ha) | 23 → 36 of 40 | 357 → 283 min | 37.0 → 35.1 km |
+| full capacity | shifts to north | **-66%** (340 → 117 ha) | 31 → 38 of 40 | 298 → 227 min | 34.1 → 31.5 km |
+
+*A fire that is not contained counts as the full 600 minutes. In the first row this gain is not certain. With the 3x3 area the
+crews still walk more than the baseline; with full capacity they walk less, which is certain only with the wind shift. The
+recorded fires in the app and the Blackout tests use the hybrid above.
 
 **Fire spread models**, on fires they had not seen ([details](docs/results/ml_results.md)):
 

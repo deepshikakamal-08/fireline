@@ -23,6 +23,7 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from data import load_data
+from experiments.compare import WINDS
 from ui import player, screens
 
 REPLAYS = Path("data/replays")
@@ -74,6 +75,22 @@ assert 'MODE = "race"' in players()[0]
 open_tab("3D Terrain")
 assert 'MODE = "hills"' in players()[0]
 
+# ---- You Command: six crews that follow our plan give exactly the recorded fire, other orders give another one
+if load_data.available():
+    from ui import command
+    everyone = lambda order: ((0, (order,) * 6),)
+    with np.load(REPLAYS / "hybrid_A_201.npz") as f:
+        assert (command.play(201, WINDS[0], everyone(command.PLAN), 30)["fire"] == f["fire"][30]).all()
+    with np.load(REPLAYS / "baseline_B_201.npz") as f:
+        assert (command.play(201, WINDS[1], everyone(command.NEAREST), 30)["fire"] == f["fire"][30]).all()
+    open_tab("You Command")
+    for order in (*command.SIDES, command.STAY, command.PLAN):
+        for i in range(1, 7):
+            app.selectbox(key=f"crew{i}").set_value(order)
+        app.button[0].click().run()
+        check(f"order: {order}")
+    assert state["game"]["step"] == 18 and "You, hour 3:00" in page()
+
 open_tab("Blackout")
 for scenario in ("CAL01", "BLIND01", "BLIND02"):
     for step in (18, 30, 42, 54, 66):
@@ -90,7 +107,7 @@ ground = screens.ground()
 load_data.available = lambda: False
 assert screens.ground() == ground and all(screens.blackout(*k) == v for k, v in live.items()), "run: python -m ui.screens"
 st.cache_data.clear()
-for tab in ("Mission Control", "Strategy Race", "3D Terrain", "Blackout", "Data & Model"):
+for tab in ("Mission Control", "Strategy Race", "3D Terrain", "You Command", "Blackout", "Data & Model"):
     open_tab(tab)
     assert "showing precomputed results" in page()
 print("App test passed, without internet ✔")
